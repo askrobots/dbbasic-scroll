@@ -31,6 +31,8 @@ const _url = String.fromEnvironment(
   defaultValue: 'http://127.0.0.1:18001/',
 );
 
+const _token = String.fromEnvironment('SCROLL_LIVE_TOKEN');
+
 const _adminScreens = [
   'Search',
   'Collections',
@@ -91,9 +93,20 @@ void main() {
       return;
     }
     final profiles = await ServerProfileStore().list();
-    final profile = profiles
-        .where((p) => p.objectServerUrl == _url)
+    final wanted = ServerProfile.normaliseUrl(_url);
+    var profile = profiles
+        .where((p) => p.objectServerUrl == wanted)
         .firstOrNull;
+    // No saved connection yet: SCROLL_LIVE_TOKEN makes one (activateProfile
+    // below saves it, as the Connect screen would).
+    if (profile == null && _token.isNotEmpty) {
+      profile = ServerProfile(
+        id: ServerProfile.idForUrl(wanted),
+        name: Uri.parse(wanted).authority,
+        objectServerUrl: wanted,
+        token: _token,
+      );
+    }
     expect(
       profile,
       isNotNull,

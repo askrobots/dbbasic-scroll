@@ -458,15 +458,18 @@ class _SchemaRecordFormDialogState extends State<_SchemaRecordFormDialog> {
     if (field.isBoolean) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          title: Text(label, style: const TextStyle(fontSize: 13)),
-          subtitle: field.help == null
-              ? null
-              : Text(field.help!, style: const TextStyle(fontSize: 11)),
-          value: _booleans[field.name] ?? false,
-          onChanged: (value) => setState(() => _booleans[field.name] = value),
+        child: Material(
+          type: MaterialType.transparency,
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(label, style: const TextStyle(fontSize: 13)),
+            subtitle: field.help == null
+                ? null
+                : Text(field.help!, style: const TextStyle(fontSize: 11)),
+            value: _booleans[field.name] ?? false,
+            onChanged: (value) => setState(() => _booleans[field.name] = value),
+          ),
         ),
       );
     }

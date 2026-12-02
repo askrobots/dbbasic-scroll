@@ -322,16 +322,19 @@ class _AIUsageViewState extends State<AIUsageView> {
             Text('By model', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 6),
             for (final m in summary.byModel)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(m.model),
-                subtitle: Text(
-                  '${m.calls} calls · ${_compact(m.tokensIn)} in · '
-                  '${_compact(m.tokensOut)} out',
-                  style: const TextStyle(fontSize: 12, color: Colors.white38),
+              Material(
+                type: MaterialType.transparency,
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(m.model),
+                  subtitle: Text(
+                    '${m.calls} calls · ${_compact(m.tokensIn)} in · '
+                    '${_compact(m.tokensOut)} out',
+                    style: const TextStyle(fontSize: 12, color: Colors.white38),
+                  ),
+                  trailing: Text(_money(m.costCents)),
                 ),
-                trailing: Text(_money(m.costCents)),
               ),
           ],
         ],

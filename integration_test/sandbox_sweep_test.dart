@@ -221,6 +221,8 @@ void main() {
         report[label] = ['nav item not found'];
         continue;
       }
+      // ignore: avoid_print
+      print('SWEEP [$label] opened');
       await pumpFor(tester, const Duration(seconds: 3));
       record(label);
       switch (label) {
@@ -315,6 +317,8 @@ void main() {
             'every row filled from the real server',
           );
       }
+      // ignore: avoid_print
+      print('SWEEP [$label] checked, taking screenshot');
       await shot(
         tester,
         '${(i++).toString().padLeft(2, '0')}_${label.toLowerCase()}',

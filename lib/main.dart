@@ -886,20 +886,23 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   for (final profile in _profiles)
                     Card(
                       margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.dns_outlined),
-                        title: Text(profile.name),
-                        subtitle: Text(profile.objectServerUrl),
-                        onTap: _connecting
-                            ? null
-                            : () => _connectWithProfile(profile),
-                        trailing: IconButton(
-                          tooltip: 'Forget this connection',
-                          icon: const Icon(Icons.delete_outline, size: 18),
-                          onPressed: _connecting
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.dns_outlined),
+                          title: Text(profile.name),
+                          subtitle: Text(profile.objectServerUrl),
+                          onTap: _connecting
                               ? null
-                              : () => _removeProfile(profile),
+                              : () => _connectWithProfile(profile),
+                          trailing: IconButton(
+                            tooltip: 'Forget this connection',
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            onPressed: _connecting
+                                ? null
+                                : () => _removeProfile(profile),
+                          ),
                         ),
                       ),
                     ),
@@ -3058,32 +3061,35 @@ class _ViewTile extends StatelessWidget {
   Widget _tile(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
-      child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        leading: Icon(icon, color: alert ? Colors.red[300] : Colors.white54),
-        title: Text(title, style: const TextStyle(fontSize: 14)),
-        subtitle: Text(
-          sub,
-          style: TextStyle(fontSize: 12, color: Colors.white38),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: alert
-                ? Colors.red.withOpacity(0.15)
-                : Colors.white.withOpacity(0.05),
-            borderRadius: BorderRadius.circular(12),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          leading: Icon(icon, color: alert ? Colors.red[300] : Colors.white54),
+          title: Text(title, style: const TextStyle(fontSize: 14)),
+          subtitle: Text(
+            sub,
+            style: TextStyle(fontSize: 12, color: Colors.white38),
           ),
-          child: Text(
-            count,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: alert ? Colors.red[300] : Colors.white54,
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: alert
+                  ? Colors.red.withOpacity(0.15)
+                  : Colors.white.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              count,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: alert ? Colors.red[300] : Colors.white54,
+              ),
             ),
           ),
+          onTap: onTap,
         ),
-        onTap: onTap,
       ),
     );
   }
@@ -6701,28 +6707,34 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
   }
 
   Widget _rawJsonPanel(String title, Map<String, dynamic> status) {
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text(title, style: TextStyle(fontSize: 12, color: Colors.white54)),
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: SelectableText(
-            const JsonEncoder.withIndent('  ').convert(status),
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              height: 1.35,
+    return Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black26,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(status),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -7187,70 +7199,80 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
                             .map((cat) {
                               final isUser = cat.key == 'My Objects';
                               final searching = _objectQuery.isNotEmpty;
-                              return ExpansionTile(
-                                // Searching opens every folder with a match.
-                                key: ValueKey(
-                                  searching ? '${cat.key}*' : cat.key,
-                                ),
-                                dense: true,
-                                // A lone folder (the desk: everything is
-                                // owner "system" → Other) opens by itself.
-                                initiallyExpanded:
-                                    searching || isUser || _objects.length == 1,
-                                tilePadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                leading: Icon(
-                                  isUser ? Icons.person : Icons.folder_outlined,
-                                  size: 16,
-                                  color: isUser
-                                      ? Theme.of(context).colorScheme.primary
-                                      : Colors.white38,
-                                ),
-                                title: Text(
-                                  cat.key,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                                trailing: Text(
-                                  '${cat.value.length}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.white38,
+                              return Material(
+                                type: MaterialType.transparency,
+                                child: ExpansionTile(
+                                  // Searching opens every folder with a match.
+                                  key: ValueKey(
+                                    searching ? '${cat.key}*' : cat.key,
                                   ),
+                                  dense: true,
+                                  // A lone folder (the desk: everything is
+                                  // owner "system" → Other) opens by itself.
+                                  initiallyExpanded:
+                                      searching ||
+                                      isUser ||
+                                      _objects.length == 1,
+                                  tilePadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  leading: Icon(
+                                    isUser
+                                        ? Icons.person
+                                        : Icons.folder_outlined,
+                                    size: 16,
+                                    color: isUser
+                                        ? Theme.of(context).colorScheme.primary
+                                        : Colors.white38,
+                                  ),
+                                  title: Text(
+                                    cat.key,
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                  trailing: Text(
+                                    '${cat.value.length}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.white38,
+                                    ),
+                                  ),
+                                  children: cat.value.map((obj) {
+                                    final id = obj['id'] as String;
+                                    final selected = _selectedObject == id;
+                                    return Material(
+                                      type: MaterialType.transparency,
+                                      child: ListTile(
+                                        dense: true,
+                                        visualDensity: VisualDensity.compact,
+                                        selected: selected,
+                                        selectedTileColor: Theme.of(context)
+                                            .colorScheme
+                                            .primaryContainer
+                                            .withOpacity(0.2),
+                                        contentPadding: const EdgeInsets.only(
+                                          left: 40,
+                                          right: 8,
+                                        ),
+                                        leading: Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: const BoxDecoration(
+                                            color: Colors.green,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        title: Text(
+                                          id,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontFamily: 'monospace',
+                                          ),
+                                        ),
+                                        onTap: () => _selectObject(id),
+                                      ),
+                                    );
+                                  }).toList(),
                                 ),
-                                children: cat.value.map((obj) {
-                                  final id = obj['id'] as String;
-                                  final selected = _selectedObject == id;
-                                  return ListTile(
-                                    dense: true,
-                                    visualDensity: VisualDensity.compact,
-                                    selected: selected,
-                                    selectedTileColor: Theme.of(context)
-                                        .colorScheme
-                                        .primaryContainer
-                                        .withOpacity(0.2),
-                                    contentPadding: const EdgeInsets.only(
-                                      left: 40,
-                                      right: 8,
-                                    ),
-                                    leading: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: Colors.green,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    title: Text(
-                                      id,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontFamily: 'monospace',
-                                      ),
-                                    ),
-                                    onTap: () => _selectObject(id),
-                                  );
-                                }).toList(),
                               );
                             })
                             .toList(),
@@ -7596,28 +7618,34 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
   }
 
   Widget _rawObjectPanel(String title, Map<String, dynamic> value) {
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text(title, style: TextStyle(fontSize: 12, color: Colors.white54)),
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: SelectableText(
-            const JsonEncoder.withIndent('  ').convert(value),
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              height: 1.35,
+    return Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black26,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(value),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -8905,40 +8933,43 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
                           final name = _collectionName(collection);
                           final selected = name == _selectedCollection;
                           final hasRecords = _hasRecords(collection);
-                          return ListTile(
-                            dense: true,
-                            selected: selected,
-                            selectedTileColor: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer
-                                .withValues(alpha: 0.2),
-                            leading: Icon(
-                              hasRecords
-                                  ? Icons.storage_outlined
-                                  : Icons.code_outlined,
-                              size: 18,
-                              color: selected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Colors.white38,
-                            ),
-                            title: Text(
-                              name,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontFamily: 'monospace',
+                          return Material(
+                            type: MaterialType.transparency,
+                            child: ListTile(
+                              dense: true,
+                              selected: selected,
+                              selectedTileColor: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer
+                                  .withValues(alpha: 0.2),
+                              leading: Icon(
+                                hasRecords
+                                    ? Icons.storage_outlined
+                                    : Icons.code_outlined,
+                                size: 18,
+                                color: selected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Colors.white38,
                               ),
-                            ),
-                            trailing: Text(
-                              hasRecords
-                                  ? _collectionCount(collection)
-                                  : '${collection['object_count'] ?? '?'} obj',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.white38,
+                              title: Text(
+                                name,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontFamily: 'monospace',
+                                ),
                               ),
+                              trailing: Text(
+                                hasRecords
+                                    ? _collectionCount(collection)
+                                    : '${collection['object_count'] ?? '?'} obj',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white38,
+                                ),
+                              ),
+                              onTap: () => _selectCollection(name),
                             ),
-                            onTap: () => _selectCollection(name),
                           );
                         },
                       ),
@@ -9747,28 +9778,34 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
   }
 
   Widget _rawPanel(String title, Map<String, dynamic> value) {
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text(title, style: TextStyle(fontSize: 12, color: Colors.white54)),
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: SelectableText(
-            const JsonEncoder.withIndent('  ').convert(value),
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              height: 1.35,
+    return Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black26,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(value),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -10900,36 +10937,39 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
                           final schema = _schemas[index];
                           final name = _schemaName(schema);
                           final selected = name == _selectedSchema;
-                          return ListTile(
-                            dense: true,
-                            selected: selected,
-                            selectedTileColor: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer
-                                .withValues(alpha: 0.2),
-                            leading: Icon(
-                              Icons.schema_outlined,
-                              size: 18,
-                              color: selected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Colors.white38,
-                            ),
-                            title: Text(
-                              name,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontFamily: 'monospace',
+                          return Material(
+                            type: MaterialType.transparency,
+                            child: ListTile(
+                              dense: true,
+                              selected: selected,
+                              selectedTileColor: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer
+                                  .withValues(alpha: 0.2),
+                              leading: Icon(
+                                Icons.schema_outlined,
+                                size: 18,
+                                color: selected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Colors.white38,
                               ),
-                            ),
-                            trailing: Text(
-                              _schemaCount(schema),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.white38,
+                              title: Text(
+                                name,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontFamily: 'monospace',
+                                ),
                               ),
+                              trailing: Text(
+                                _schemaCount(schema),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white38,
+                                ),
+                              ),
+                              onTap: () => _selectSchema(name),
                             ),
-                            onTap: () => _selectSchema(name),
                           );
                         },
                       ),
@@ -11555,28 +11595,34 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
   }
 
   Widget _rawPanel(String title, Map<String, dynamic> value) {
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text(title, style: TextStyle(fontSize: 12, color: Colors.white54)),
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: SelectableText(
-            const JsonEncoder.withIndent('  ').convert(value),
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              height: 1.35,
+    return Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black26,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(value),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -13235,23 +13281,26 @@ class _IdentityRegistryViewState extends State<IdentityRegistryView> {
     Color color,
   ) {
     final selected = _section == section;
-    return ListTile(
-      dense: true,
-      selected: selected,
-      selectedTileColor: Theme.of(
-        context,
-      ).colorScheme.primaryContainer.withValues(alpha: 0.2),
-      leading: Icon(
-        icon,
-        size: 18,
-        color: selected ? Theme.of(context).colorScheme.primary : color,
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        dense: true,
+        selected: selected,
+        selectedTileColor: Theme.of(
+          context,
+        ).colorScheme.primaryContainer.withValues(alpha: 0.2),
+        leading: Icon(
+          icon,
+          size: 18,
+          color: selected ? Theme.of(context).colorScheme.primary : color,
+        ),
+        title: Text(label, style: const TextStyle(fontSize: 13)),
+        trailing: _chip(
+          '$count',
+          selected ? Theme.of(context).colorScheme.primary : color,
+        ),
+        onTap: () => _setSection(section),
       ),
-      title: Text(label, style: const TextStyle(fontSize: 13)),
-      trailing: _chip(
-        '$count',
-        selected ? Theme.of(context).colorScheme.primary : color,
-      ),
-      onTap: () => _setSection(section),
     );
   }
 
@@ -13316,37 +13365,40 @@ class _IdentityRegistryViewState extends State<IdentityRegistryView> {
         final selected = id.isNotEmpty && id == _selectedId;
         final status = _identityStatus(row);
         final statusColor = _statusColor(status);
-        return ListTile(
-          dense: true,
-          selected: selected,
-          selectedTileColor: Theme.of(
-            context,
-          ).colorScheme.primaryContainer.withValues(alpha: 0.2),
-          leading: Icon(
-            _sectionIcon(_section),
-            size: 18,
-            color: selected
-                ? Theme.of(context).colorScheme.primary
-                : _sectionColor(_section),
-          ),
-          title: Text(
-            _identityTitle(row, _section),
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              fontFamily: id == _identityTitle(row, _section)
-                  ? 'monospace'
-                  : null,
+        return Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            dense: true,
+            selected: selected,
+            selectedTileColor: Theme.of(
+              context,
+            ).colorScheme.primaryContainer.withValues(alpha: 0.2),
+            leading: Icon(
+              _sectionIcon(_section),
+              size: 18,
+              color: selected
+                  ? Theme.of(context).colorScheme.primary
+                  : _sectionColor(_section),
             ),
+            title: Text(
+              _identityTitle(row, _section),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontFamily: id == _identityTitle(row, _section)
+                    ? 'monospace'
+                    : null,
+              ),
+            ),
+            subtitle: Text(
+              _identitySubtitle(row, _section),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: Colors.white38),
+            ),
+            trailing: status.isEmpty ? null : _chip(status, statusColor),
+            onTap: () => _selectRow(row),
           ),
-          subtitle: Text(
-            _identitySubtitle(row, _section),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: Colors.white38),
-          ),
-          trailing: status.isEmpty ? null : _chip(status, statusColor),
-          onTap: () => _selectRow(row),
         );
       },
     );
@@ -13717,28 +13769,34 @@ class _IdentityRegistryViewState extends State<IdentityRegistryView> {
   }
 
   Widget _rawPanel(String title, Map<String, dynamic> value) {
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text(title, style: TextStyle(fontSize: 12, color: Colors.white54)),
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: SelectableText(
-            const JsonEncoder.withIndent('  ').convert(_redacted(value)),
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              height: 1.35,
+    return Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black26,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(_redacted(value)),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -14463,29 +14521,32 @@ class _AIChatViewState extends State<AIChatView> {
               data: Theme.of(
                 context,
               ).copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                dense: true,
-                tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                title: Text(
-                  '${turn.toolCalls.length} tool call'
-                  '${turn.toolCalls.length == 1 ? '' : 's'}',
-                  style: const TextStyle(fontSize: 12, color: Colors.white54),
-                ),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                    child: SelectableText(
-                      const JsonEncoder.withIndent(
-                        '  ',
-                      ).convert(turn.toolCalls),
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 11,
-                        color: Colors.white70,
+              child: Material(
+                type: MaterialType.transparency,
+                child: ExpansionTile(
+                  dense: true,
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                  title: Text(
+                    '${turn.toolCalls.length} tool call'
+                    '${turn.toolCalls.length == 1 ? '' : 's'}',
+                    style: const TextStyle(fontSize: 12, color: Colors.white54),
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      child: SelectableText(
+                        const JsonEncoder.withIndent(
+                          '  ',
+                        ).convert(turn.toolCalls),
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 11,
+                          color: Colors.white70,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -15845,28 +15906,34 @@ class _ChangesViewState extends State<ChangesView> {
   }
 
   Widget _rawPanel(String title, Map<String, dynamic> value) {
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text(title, style: TextStyle(fontSize: 12, color: Colors.white54)),
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: SelectableText(
-            const JsonEncoder.withIndent('  ').convert(value),
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              height: 1.35,
+    return Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black26,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(value),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -16295,14 +16362,17 @@ class _FileManagerViewState extends State<FileManagerView> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    CheckboxListTile(
-                      value: overwrite,
-                      onChanged: (value) {
-                        setDialogState(() => overwrite = value == true);
-                      },
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Overwrite existing file with PUT'),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: CheckboxListTile(
+                        value: overwrite,
+                        onChanged: (value) {
+                          setDialogState(() => overwrite = value == true);
+                        },
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Overwrite existing file with PUT'),
+                      ),
                     ),
                   ],
                 ),
@@ -16897,28 +16967,34 @@ class _FileManagerViewState extends State<FileManagerView> {
   }
 
   Widget _rawPanel(String title, Map<String, dynamic> value) {
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text(title, style: TextStyle(fontSize: 12, color: Colors.white54)),
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: SelectableText(
-            const JsonEncoder.withIndent('  ').convert(value),
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              height: 1.35,
+    return Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black26,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(value),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -17851,43 +17927,46 @@ class _SearchResultsViewState extends State<SearchResultsView> {
                     final snippet = item['snippet']?.toString() ?? '';
                     final status = item['status']?.toString();
                     return Card(
-                      child: ListTile(
-                        leading: Icon(_typeIcon(typeName), size: 20),
-                        title: Text(
-                          title,
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                        subtitle: snippet.isNotEmpty
-                            ? Text(
-                                snippet,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white38,
-                                ),
-                              )
-                            : null,
-                        trailing: status != null
-                            ? Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.05),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  status,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: ListTile(
+                          leading: Icon(_typeIcon(typeName), size: 20),
+                          title: Text(
+                            title,
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                          subtitle: snippet.isNotEmpty
+                              ? Text(
+                                  snippet,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.white54,
+                                    fontSize: 12,
+                                    color: Colors.white38,
                                   ),
-                                ),
-                              )
-                            : null,
-                        onTap: () {},
+                                )
+                              : null,
+                          trailing: status != null
+                              ? Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.05),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    status,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.white54,
+                                    ),
+                                  ),
+                                )
+                              : null,
+                          onTap: () {},
+                        ),
                       ),
                     );
                   }),
@@ -18797,28 +18876,34 @@ class _PermissionsViewState extends State<PermissionsView> {
   }
 
   Widget _rawJsonPanel(String title, Map<String, dynamic> value) {
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text(title, style: TextStyle(fontSize: 12, color: Colors.white54)),
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: SelectableText(
-            const JsonEncoder.withIndent('  ').convert(value),
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              height: 1.35,
+    return Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black26,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(value),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -19553,60 +19638,66 @@ class _APIExplorerViewState extends State<APIExplorerView> {
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   children: endpoints.map((group) {
-                    return ExpansionTile(
-                      dense: true,
-                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                      title: Text(
-                        group.$1,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                      initiallyExpanded: group.$1 == 'Object Server: Probe',
-                      children: group.$2.map((ep) {
-                        final method = ep.split(' ')[0];
-                        final methodColor = _methodColor(method);
-                        return ListTile(
-                          dense: true,
-                          visualDensity: VisualDensity.compact,
-                          selected: _selectedEndpoint == ep,
-                          selectedTileColor: Theme.of(
-                            context,
-                          ).colorScheme.primaryContainer.withOpacity(0.2),
-                          contentPadding: const EdgeInsets.only(
-                            left: 24,
-                            right: 8,
-                          ),
-                          title: Text.rich(
-                            TextSpan(
-                              children: [
+                    return Material(
+                      type: MaterialType.transparency,
+                      child: ExpansionTile(
+                        dense: true,
+                        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                        title: Text(
+                          group.$1,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        initiallyExpanded: group.$1 == 'Object Server: Probe',
+                        children: group.$2.map((ep) {
+                          final method = ep.split(' ')[0];
+                          final methodColor = _methodColor(method);
+                          return Material(
+                            type: MaterialType.transparency,
+                            child: ListTile(
+                              dense: true,
+                              visualDensity: VisualDensity.compact,
+                              selected: _selectedEndpoint == ep,
+                              selectedTileColor: Theme.of(
+                                context,
+                              ).colorScheme.primaryContainer.withOpacity(0.2),
+                              contentPadding: const EdgeInsets.only(
+                                left: 24,
+                                right: 8,
+                              ),
+                              title: Text.rich(
                                 TextSpan(
-                                  text: '$method ',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: methodColor,
-                                    fontWeight: FontWeight.bold,
-                                    fontFamily: 'monospace',
-                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text: '$method ',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: methodColor,
+                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'monospace',
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: ep.substring(method.length + 1),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontFamily: 'monospace',
+                                        color: Colors.white54,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                TextSpan(
-                                  text: ep.substring(method.length + 1),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontFamily: 'monospace',
-                                    color: Colors.white54,
-                                  ),
-                                ),
-                              ],
+                              ),
+                              onTap: () {
+                                setState(() {
+                                  _selectedEndpoint = ep;
+                                  _updateUrl();
+                                  _bodyController.text = _defaultBodyFor(ep);
+                                });
+                              },
                             ),
-                          ),
-                          onTap: () {
-                            setState(() {
-                              _selectedEndpoint = ep;
-                              _updateUrl();
-                              _bodyController.text = _defaultBodyFor(ep);
-                            });
-                          },
-                        );
-                      }).toList(),
+                          );
+                        }).toList(),
+                      ),
                     );
                   }).toList(),
                 ),
@@ -20257,28 +20348,34 @@ class _BackupViewState extends State<BackupView> {
   }
 
   Widget _rawPanel(String title, Map<String, dynamic> value) {
-    return ExpansionTile(
-      tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-      title: Text(title, style: TextStyle(fontSize: 12, color: Colors.white54)),
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.black26,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: SelectableText(
-            const JsonEncoder.withIndent('  ').convert(value),
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              height: 1.35,
+    return Material(
+      type: MaterialType.transparency,
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 12, color: Colors.white54),
+        ),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black26,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(value),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
