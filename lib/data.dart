@@ -357,9 +357,46 @@ class ScrollData {
     ], root: adminStatus);
   }
 
+  /// GET /permissions/policy on a broken policy (object server 1ebd11f+)
+  /// answers the admin `{policy: null, error, raw?, raw_truncated?}`.
+  /// The parse/read error, or null when the policy is fine.
+  String? get permissionsPolicyError {
+    final direct = _mapFromNullable(permissionsPolicy);
+    final error = direct['error'];
+    if (direct.containsKey('policy') && direct['policy'] == null) {
+      return error is String && error.isNotEmpty ? error : 'policy unavailable';
+    }
+    return null;
+  }
+
+  /// The broken policy file's text (first 64 KB), when the server sent it.
+  String? get permissionsPolicyRaw {
+    if (permissionsPolicyError == null) return null;
+    final raw = _mapFromNullable(permissionsPolicy)['raw'];
+    return raw is String ? raw : null;
+  }
+
+  bool get permissionsPolicyRawTruncated =>
+      _mapFromNullable(permissionsPolicy)['raw_truncated'] == true;
+
+  /// GET /admin/status `alerts`: what the server wants the operator to see.
+  List<String> get adminAlerts {
+    final raw = adminStatus?['alerts'];
+    if (raw is! List) return const [];
+    return [
+      for (final alert in raw)
+        if (alert is String && alert.trim().isNotEmpty)
+          alert.trim()
+        else if (alert is Map &&
+            (alert['message'] ?? alert['text'] ?? alert['detail']) is String)
+          (alert['message'] ?? alert['text'] ?? alert['detail']) as String,
+    ];
+  }
+
   Map<String, dynamic> get effectivePermissionsPolicy {
     final direct = _mapFromNullable(permissionsPolicy);
-    if (direct.isNotEmpty) return direct;
+    // A broken policy's reply describes the file, not a policy.
+    if (direct.isNotEmpty && permissionsPolicyError == null) return direct;
     final fromStatus = _mapAt(const [
       ['policy'],
       ['permissions', 'policy'],
@@ -473,9 +510,19 @@ class ScrollData {
   List<MapEntry<String, dynamic>> get inventoryEntries {
     final inventory = _inventoryMap();
     if (inventory.isEmpty) return const [];
-    return inventory.entries
-        .where((entry) => entry.value is num || entry.value is String)
-        .toList();
+    // A null count the server lists under `unavailable` (e.g. collections
+    // while the policy is broken) is unknown, not zero: show it as such.
+    final unavailable = inventory['unavailable'];
+    final unknown = unavailable is List
+        ? unavailable.map((k) => k.toString()).toSet()
+        : const <String>{};
+    return [
+      for (final entry in inventory.entries)
+        if (entry.value is num || entry.value is String)
+          entry
+        else if (entry.value == null && unknown.contains(entry.key))
+          MapEntry<String, dynamic>(entry.key, 'unavailable'),
+    ];
   }
 
   List<MapEntry<String, dynamic>> get capabilityEntries {

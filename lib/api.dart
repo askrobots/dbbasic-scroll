@@ -123,9 +123,10 @@ String? serverProblemMessage(Object? body) {
           '${wait is num ? ' (retry in ${wait.round()}s)' : ''}; '
           'signed-in requests are refused until it recovers.';
     case 'permission_policy_unavailable':
-      return 'Server\'s permission policy can\'t be read: everyone except '
-          'the admin token is refused. Repair it by saving a valid policy '
-          'with the admin token (PUT /permissions/policy).';
+      return 'Server\'s permission policy can\'t be read: non-admin requests '
+          'are refused, and collection lists and search are unavailable. '
+          'Repair it by saving a valid policy with the admin token '
+          '(PUT /permissions/policy).';
   }
   return null;
 }
@@ -177,17 +178,37 @@ class ScrollAPI {
   final ValueNotifier<bool> adminLocked = ValueNotifier(false);
 
   /// A server-side condition every screen is affected by (a 503 with a known
-  /// `code`), worded for the status bar; null when the last answer was fine.
+  /// `code`), worded for the status bar; null when none is current.
   final ValueNotifier<String?> serverProblem = ValueNotifier(null);
 
-  void _noteServerProblem(int statusCode, String? body) {
+  /// Paths that answered with [serverProblem], and when one last did. With
+  /// the admin token most routes still work while the policy is broken, so
+  /// an unrelated success must not clear the notice: a success on one of
+  /// these paths does, or any success once [_problemStaleAfter] passes with
+  /// no fresh report.
+  final Set<String> _problemPaths = {};
+  DateTime? _lastProblemAt;
+  static const _problemStaleAfter = Duration(minutes: 2);
+
+  void _noteServerProblem(int statusCode, String url, String? body) {
+    final path = Uri.tryParse(url)?.path ?? url;
     if (statusCode >= 200 && statusCode < 300) {
-      if (serverProblem.value != null) serverProblem.value = null;
+      if (serverProblem.value == null) return;
+      final last = _lastProblemAt;
+      final stale =
+          last == null || DateTime.now().difference(last) > _problemStaleAfter;
+      if (_problemPaths.remove(path) || stale) {
+        _problemPaths.clear();
+        serverProblem.value = null;
+      }
       return;
     }
     if (statusCode != 503 || body == null) return;
     final message = serverProblemMessage(_decodeResponseBody(body));
-    if (message != null) serverProblem.value = message;
+    if (message == null) return;
+    _problemPaths.add(path);
+    _lastProblemAt = DateTime.now();
+    serverProblem.value = message;
   }
 
   CredentialKind _credentialKind = CredentialKind.adminToken;
@@ -202,7 +223,7 @@ class ScrollAPI {
     String? body,
   ]) {
     if (authMode != _AuthMode.objectServer || !isConnected) return;
-    _noteServerProblem(statusCode, body);
+    _noteServerProblem(statusCode, url, body);
     final signal = classifyAuthFailure(statusCode, url, _credentialKind);
     if (signal == AuthSignal.none) return;
     if (statusCode == 401) adminLocked.value = true; // provisional for sessions

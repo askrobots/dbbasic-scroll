@@ -2718,6 +2718,38 @@ class _OperatorStatusPanel extends StatelessWidget {
               ),
             ],
           ),
+          // What the server itself flags for the operator (GET /admin/status
+          // alerts), e.g. a broken permission policy.
+          for (final (i, alert) in data.adminAlerts.indexed) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: ValueKey('admin-alert-$i'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16,
+                    color: Colors.orange,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SelectableText(
+                      alert,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (inventory.isNotEmpty ||
               packages.isNotEmpty ||
               capabilities.isNotEmpty) ...[
@@ -18547,6 +18579,14 @@ class _PermissionsViewState extends State<PermissionsView> {
           else ...[
             _lockedControlBar(context),
             const SizedBox(height: 16),
+            if (data.permissionsPolicyError case final policyError?) ...[
+              _brokenPolicyCard(
+                policyError,
+                data.permissionsPolicyRaw,
+                data.permissionsPolicyRawTruncated,
+              ),
+              const SizedBox(height: 16),
+            ],
             Wrap(
               spacing: 12,
               runSpacing: 12,
@@ -18671,6 +18711,74 @@ class _PermissionsViewState extends State<PermissionsView> {
     setState(() => _refreshing = true);
     await ScrollData().loadAll();
     if (mounted) setState(() => _refreshing = false);
+  }
+
+  /// The policy file can't be used: say so first, with the server's error
+  /// and the file's text, since everything below is read without it.
+  Widget _brokenPolicyCard(String error, String? raw, bool truncated) {
+    return Container(
+      key: const Key('broken-policy'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.red.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.red.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.gpp_bad_outlined, size: 18, color: Colors.red[300]),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Permission policy file is broken',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Colors.red[300],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SelectableText(error, style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 6),
+          const Text(
+            'Non-admin requests are refused (503) while enforcement is on, '
+            'and collection lists, schemas and search are unavailable even '
+            'to the admin. Repair it by saving a valid policy with the admin '
+            'token (PUT /permissions/policy).',
+            style: TextStyle(fontSize: 12, color: Colors.white54),
+          ),
+          if (raw != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              truncated ? 'File contents (first 64 KB):' : 'File contents:',
+              style: const TextStyle(fontSize: 11, color: Colors.white38),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(maxHeight: 220),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  raw.isEmpty ? '(empty file)' : raw,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _lockedControlBar(BuildContext context) {
