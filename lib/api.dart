@@ -100,11 +100,34 @@ String httpFailure(Object? status, [Object? error]) {
         'admin user on a server with DBBASIC_ENABLE_SESSION_ADMIN_GATES on. '
         'API keys never open them.';
   }
+  if (status == 503) {
+    return 'Server temporarily unavailable (HTTP 503): it may be unable to '
+        'check sign-ins or read its permission policy. The status bar says '
+        'which when the server reports it.';
+  }
   if (status == 403) {
     return 'Not enabled or not permitted (HTTP 403): the server has this '
         'feature turned off or your role doesn\'t allow it.';
   }
   return 'HTTP ${status ?? error ?? '?'}';
+}
+
+/// Status-bar wording for a 503 body with a code the server documents, or
+/// null for any other body.
+String? serverProblemMessage(Object? body) {
+  if (body is! Map) return null;
+  switch (body['code']) {
+    case 'identity_store_unavailable':
+      final wait = body['retry_after'];
+      return 'Server can\'t check sign-ins right now'
+          '${wait is num ? ' (retry in ${wait.round()}s)' : ''}; '
+          'signed-in requests are refused until it recovers.';
+    case 'permission_policy_unavailable':
+      return 'Server\'s permission policy can\'t be read: everyone except '
+          'the admin token is refused. Repair it by saving a valid policy '
+          'with the admin token (PUT /permissions/policy).';
+  }
+  return null;
 }
 
 /// Scroll connects to two services:
@@ -153,13 +176,33 @@ class ScrollAPI {
   /// to say "locked" instead of a misleading "No collections" / "No changes".
   final ValueNotifier<bool> adminLocked = ValueNotifier(false);
 
+  /// A server-side condition every screen is affected by (a 503 with a known
+  /// `code`), worded for the status bar; null when the last answer was fine.
+  final ValueNotifier<String?> serverProblem = ValueNotifier(null);
+
+  void _noteServerProblem(int statusCode, String? body) {
+    if (statusCode >= 200 && statusCode < 300) {
+      if (serverProblem.value != null) serverProblem.value = null;
+      return;
+    }
+    if (statusCode != 503 || body == null) return;
+    final message = serverProblemMessage(_decodeResponseBody(body));
+    if (message != null) serverProblem.value = message;
+  }
+
   CredentialKind _credentialKind = CredentialKind.adminToken;
 
   /// How this connection authenticates (see [classifyAuthFailure]).
   CredentialKind get credentialKind => _credentialKind;
 
-  void _noteAuthResult(int statusCode, _AuthMode authMode, String url) {
+  void _noteAuthResult(
+    int statusCode,
+    _AuthMode authMode,
+    String url, [
+    String? body,
+  ]) {
     if (authMode != _AuthMode.objectServer || !isConnected) return;
+    _noteServerProblem(statusCode, body);
     final signal = classifyAuthFailure(statusCode, url, _credentialKind);
     if (signal == AuthSignal.none) return;
     if (statusCode == 401) adminLocked.value = true; // provisional for sessions
@@ -731,7 +774,12 @@ No markdown, no backticks, no explanations. Only JSON.''';
         'DELETE' => await _client.delete(uri, headers: headers),
         _ => await _client.get(uri, headers: headers),
       };
-      _noteAuthResult(response.statusCode, authMode, uri.toString());
+      _noteAuthResult(
+        response.statusCode,
+        authMode,
+        uri.toString(),
+        response.body,
+      );
       return {
         'status': response.statusCode,
         'body': _decodeResponseBody(response.body),
@@ -760,11 +808,11 @@ No markdown, no backticks, no explanations. Only JSON.''';
         Uri.parse(url),
         headers: _headers(token: token, authMode: authMode),
       );
+      _noteAuthResult(response.statusCode, authMode, url, response.body);
       if (response.statusCode == 200) {
         lastError = null;
         return _decodeResponseBody(response.body);
       }
-      _noteAuthResult(response.statusCode, authMode, url);
       lastError = 'HTTP ${response.statusCode}: ${response.body}';
     } catch (e) {
       lastError = 'Error: $e';
@@ -786,11 +834,11 @@ No markdown, no backticks, no explanations. Only JSON.''';
         headers: _headers(authMode: authMode),
         body: jsonEncode(data),
       );
+      _noteAuthResult(response.statusCode, authMode, url, response.body);
       if (response.statusCode == 200 || response.statusCode == 201) {
         lastError = null;
         return _decodeResponseBody(response.body);
       }
-      _noteAuthResult(response.statusCode, authMode, url);
       lastError = 'HTTP ${response.statusCode}: ${response.body}';
     } catch (e) {
       lastError = 'Error: $e';
@@ -809,10 +857,10 @@ No markdown, no backticks, no explanations. Only JSON.''';
         headers: _headers(authMode: authMode),
         body: jsonEncode(data),
       );
+      _noteAuthResult(response.statusCode, authMode, url, response.body);
       if (response.statusCode == 200) {
         return _decodeResponseBody(response.body);
       }
-      _noteAuthResult(response.statusCode, authMode, url);
     } catch (_) {}
     return null;
   }
@@ -826,7 +874,7 @@ No markdown, no backticks, no explanations. Only JSON.''';
         Uri.parse(url),
         headers: _headers(authMode: authMode),
       );
-      _noteAuthResult(response.statusCode, authMode, url);
+      _noteAuthResult(response.statusCode, authMode, url, response.body);
       return response.statusCode == 200 || response.statusCode == 204;
     } catch (_) {}
     return false;

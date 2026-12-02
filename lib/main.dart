@@ -1464,6 +1464,8 @@ class _ConnectionLabelState extends State<_ConnectionLabel> {
         ],
       ),
       style: const TextStyle(fontSize: 11, color: Colors.white38),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }
@@ -1928,9 +1930,13 @@ class _StatusBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              _ConnectionLabel(
-                key: ValueKey(api.objectServerUrl),
-                url: api.objectServerUrl ?? '',
+              // The left-hand labels give way first in a narrow window.
+              Flexible(
+                flex: 2,
+                child: _ConnectionLabel(
+                  key: ValueKey(api.objectServerUrl),
+                  url: api.objectServerUrl ?? '',
+                ),
               ),
               if (api.hasPlatform) ...[
                 const SizedBox(width: 8),
@@ -1940,9 +1946,49 @@ class _StatusBar extends StatelessWidget {
                 ),
               ],
               const SizedBox(width: 12),
-              Text(
-                d.stationSummary,
-                style: TextStyle(fontSize: 11, color: Colors.green),
+              Flexible(
+                child: Text(
+                  d.stationSummary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: Colors.green),
+                ),
+              ),
+              Flexible(
+                flex: 3,
+                child: ValueListenableBuilder<String?>(
+                  valueListenable: api.serverProblem,
+                  builder: (context, problem, _) => problem == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(left: 12),
+                          child: Tooltip(
+                            message: problem,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 13,
+                                  color: Colors.orange,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    problem,
+                                    key: const Key('server-problem'),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.orange,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                ),
               ),
               const Spacer(),
               if (adminMode)
@@ -18450,7 +18496,10 @@ class _PermissionsViewState extends State<PermissionsView> {
     final readiness = _section(status, const ['readiness']);
     final warnings = _stringList(status['warnings'] ?? permissions['warnings']);
     final blockers = _stringList(
-      readiness['blockers'] ?? permissions['blockers'],
+      readiness['problems'] ??
+          readiness['blockers'] ??
+          permissions['problems'] ??
+          permissions['blockers'],
     );
     final state = _permissionState(status);
 
@@ -18911,7 +18960,9 @@ class _PermissionsViewState extends State<PermissionsView> {
     Map<String, dynamic> status,
   ) {
     final permissions = _section(status, const ['permissions']);
+    final mode = _permissionMode(status);
     return [
+      if (mode != null) _entry('mode', mode),
       _entry(
         'enforcement_requested',
         _permissionBool(status, permissions, 'enforcement_requested'),
@@ -19073,7 +19124,10 @@ class _PermissionsViewState extends State<PermissionsView> {
     final readiness = _section(status, const ['readiness']);
     return [
       _entry('can_enable_enforcement', readiness['can_enable_enforcement']),
-      _entry('blockers', _stringList(readiness['blockers']).length),
+      _entry(
+        'blockers',
+        _stringList(readiness['problems'] ?? readiness['blockers']).length,
+      ),
       _entry('warnings', _stringList(status['warnings']).length),
       _entry(
         'admin_recovery',
@@ -19097,7 +19151,23 @@ class _PermissionsViewState extends State<PermissionsView> {
     return MapEntry(key, value ?? 'not reported');
   }
 
+  /// "off" | "audit" | "enforced" from servers that report it (2046b8c+),
+  /// else null and the older enforcement_* flags decide.
+  String? _permissionMode(Map<String, dynamic> status) {
+    final permissions = _section(status, const ['permissions']);
+    final mode = permissions['mode'] ?? status['mode'];
+    return mode is String && mode.isNotEmpty ? mode : null;
+  }
+
   _PermissionState _permissionState(Map<String, dynamic> status) {
+    switch (_permissionMode(status)) {
+      case 'enforced':
+        return _PermissionState('ENFORCEMENT ACTIVE', Colors.green);
+      case 'audit':
+        return _PermissionState('AUDIT MODE', Colors.blue);
+      case 'off':
+        return _PermissionState('ENFORCEMENT OFF', Colors.white54);
+    }
     final permissions = _section(status, const ['permissions']);
     final requested =
         _permissionBool(status, permissions, 'enforcement_requested') == true;
@@ -19106,7 +19176,8 @@ class _PermissionsViewState extends State<PermissionsView> {
     final blocked =
         _permissionBool(status, permissions, 'enforcement_blocked') == true ||
         _stringList(
-          _section(status, const ['readiness'])['blockers'],
+          _section(status, const ['readiness'])['problems'] ??
+              _section(status, const ['readiness'])['blockers'],
         ).isNotEmpty;
     final audit = _permissionBool(status, permissions, 'audit_enabled') == true;
     if (enabled) return _PermissionState('ENFORCEMENT ACTIVE', Colors.green);
