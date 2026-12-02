@@ -211,6 +211,18 @@ class ScrollAPI {
     serverProblem.value = message;
   }
 
+  /// The [serverProblem] message if the last request to [objPath] (relative
+  /// to the object server, e.g. `admin/collections`) answered with it; null
+  /// when that path last worked or was never refused. Lets a screen say
+  /// "unavailable" instead of a misleading "No collections".
+  String? unavailableReason(String objPath) {
+    final path = Uri.tryParse(_objUrl(objPath))?.path;
+    return _problemPaths.contains(path) ? serverProblem.value : null;
+  }
+
+  String? get collectionsUnavailable => unavailableReason('admin/collections');
+  String? get schemasUnavailable => unavailableReason('admin/schemas');
+
   CredentialKind _credentialKind = CredentialKind.adminToken;
 
   /// How this connection authenticates (see [classifyAuthFailure]).

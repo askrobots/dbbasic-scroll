@@ -13,7 +13,16 @@ import 'dart:io';
 ///
 /// Never touches the network beyond loopback and never sees a real token.
 class FakeObjectServer {
-  FakeObjectServer({this.credentialExpired = false, this.adminGated = true});
+  FakeObjectServer({
+    this.credentialExpired = false,
+    this.adminGated = true,
+    this.policyBroken = false,
+  });
+
+  /// The permission policy file is unreadable: collection lists, schema
+  /// lists and search answer 503 `permission_policy_unavailable` even to the
+  /// admin (object server 1ebd11f+), while other admin routes still work.
+  bool policyBroken;
 
   /// User-level routes reject the credential (expired session / revoked key).
   bool credentialExpired;
@@ -50,6 +59,16 @@ class FakeObjectServer {
     final first = path.split('/').first;
     final auth = request.headers.value('authorization');
 
+    if (policyBroken &&
+        const {'admin/collections', 'admin/schemas', 'search'}.contains(path)) {
+      return _json(request, 503, {
+        'status': 'error',
+        'error':
+            'Permissions are temporarily unavailable; the operator has been '
+            'alerted.',
+        'code': 'permission_policy_unavailable',
+      });
+    }
     if (first == 'health') {
       if (request.uri.queryParameters['metrics'] == 'true' && adminGated) {
         return _json(request, 401, {'error': 'Unauthorized'});

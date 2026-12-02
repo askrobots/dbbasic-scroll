@@ -169,8 +169,11 @@ class _QueryViewState extends State<QueryView> {
       _collections = names;
       _collection ??= names.contains('notes') ? 'notes' : names.firstOrNull;
       if (names.isEmpty) {
+        final unavailable = api.collectionsUnavailable;
         _message = api.adminLocked.value
             ? 'Locked: listing collections needs an admin sign-in.'
+            : unavailable != null
+            ? 'Collections unavailable. $unavailable'
             : 'No collections on this server.';
       }
     });

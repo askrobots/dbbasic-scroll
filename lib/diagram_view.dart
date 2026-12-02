@@ -124,8 +124,11 @@ class _SchemaDiagramViewState extends State<SchemaDiagramView> {
     if (list.isEmpty) {
       setState(() {
         _loading = false;
+        final unavailable = api.schemasUnavailable;
         _error = api.adminLocked.value
             ? 'Locked: reading schemas needs an admin sign-in.'
+            : unavailable != null
+            ? 'Schemas unavailable. $unavailable'
             : 'No schemas on this server.';
       });
       return;

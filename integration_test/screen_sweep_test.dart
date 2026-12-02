@@ -107,6 +107,43 @@ void main() {
     expect(failures, isEmpty);
   });
 
+  testWidgets('a broken policy reads as unavailable, not empty', (
+    tester,
+  ) async {
+    await resetAppState();
+    final server = FakeObjectServer(adminGated: false, policyBroken: true)
+      ..aiUsageRows = [];
+    await server.start();
+    addTearDown(() async {
+      await resetAppState();
+      await server.stop();
+    });
+    final failures = await sweep(tester, server);
+    report('broken policy', failures);
+    expect(failures, isEmpty);
+
+    final wrong = <String>[];
+    // Each screen's own wording: the status bar also says "unavailable".
+    for (final (label, empty, unavailable) in const [
+      ('Collections', 'No collections', 'can\'t list collections right now'),
+      ('Schema', 'No schemas', 'can\'t list schemas right now'),
+      ('Query', 'No collections on this server.', 'Collections unavailable.'),
+      ('Diagram', 'No schemas on this server.', 'Schemas unavailable.'),
+    ]) {
+      await tapNavItem(tester, label);
+      await pumpFor(tester, const Duration(milliseconds: 1500));
+      final saysEmpty = find.text(empty).evaluate().isNotEmpty;
+      final saysUnavailable = find
+          .textContaining(unavailable)
+          .evaluate()
+          .isNotEmpty;
+      // ignore: avoid_print
+      print('SWEEP [$label] empty=$saysEmpty unavailable=$saysUnavailable');
+      if (saysEmpty || !saysUnavailable) wrong.add(label);
+    }
+    expect(wrong, isEmpty, reason: 'screens claiming "no data": $wrong');
+  });
+
   for (final locked in [true, false]) {
     testWidgets(
       locked

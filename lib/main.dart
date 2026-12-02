@@ -459,6 +459,50 @@ class LockedNotice extends StatelessWidget {
   }
 }
 
+/// Shown where a list is empty because the server refused to produce it
+/// (a 503 such as a broken permission policy), not because it has none.
+class UnavailableNotice extends StatelessWidget {
+  final String what;
+  final String reason;
+  const UnavailableNotice({
+    super.key,
+    required this.what,
+    required this.reason,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      key: const Key('list-unavailable'),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              size: 36,
+              color: Colors.orangeAccent,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Unavailable: the server can\'t list $what right now',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              reason,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: Colors.white38),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Make [profile] the live connection. Returns null on success, or a message
 /// for the operator. On failure the previous connection is left untouched.
 ///
@@ -9067,6 +9111,10 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
       if (ScrollAPI().adminLocked.value) {
         return const LockedNotice(what: 'collections');
       }
+      final unavailable = ScrollAPI().collectionsUnavailable;
+      if (unavailable != null) {
+        return UnavailableNotice(what: 'collections', reason: unavailable);
+      }
       return Center(
         child: Text('No collections', style: TextStyle(color: Colors.white38)),
       );
@@ -11066,6 +11114,10 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
     if (schema == null) {
       if (ScrollAPI().adminLocked.value) {
         return const LockedNotice(what: 'schemas');
+      }
+      final unavailable = ScrollAPI().schemasUnavailable;
+      if (unavailable != null) {
+        return UnavailableNotice(what: 'schemas', reason: unavailable);
       }
       return Center(
         child: Text('No schemas', style: TextStyle(color: Colors.white38)),
