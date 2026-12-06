@@ -8669,6 +8669,10 @@ class CollectionBrowser extends StatefulWidget {
 
 class _CollectionBrowserState extends State<CollectionBrowser> {
   List<Map<String, dynamic>> _collections = [];
+
+  /// Record totals for the list, filled in after the list loads (the
+  /// collection list itself carries no record count).
+  final Map<String, int> _recordTotals = {};
   String? _selectedCollection;
   Map<String, dynamic>? _collectionDetail;
   Map<String, dynamic>? _collectionSchema;
@@ -8758,6 +8762,7 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
         _loading = false;
       });
       _bindRealtime(selected);
+      _loadRecordTotals(collections);
       if (selected != null) await _loadCollection(selected);
     } catch (e) {
       if (!mounted) return;
@@ -10025,6 +10030,17 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
     }
     for (final entry in values.entries) {
       if (used.contains(entry.key) || !_hasValue(entry.value)) continue;
+      // The server's has_records only says whether a records file exists on
+      // disk; false on a collection with a schema just means nothing written.
+      if (entry.key == 'has_records' && entry.value is bool) {
+        rows.add(
+          MapEntry(
+            'records_file',
+            entry.value == true ? 'yes' : 'not yet (no record written)',
+          ),
+        );
+        continue;
+      }
       rows.add(entry);
     }
     return rows.take(12).toList();
@@ -10051,7 +10067,40 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
     return raw?.toString() ?? '';
   }
 
+  /// Fetch each record collection's total, a few at a time, without holding
+  /// up the list. A collection with no records file yet is known to be 0.
+  Future<void> _loadRecordTotals(List<Map<String, dynamic>> collections) async {
+    final names = <String>[];
+    for (final c in collections) {
+      if (!_hasRecords(c)) continue;
+      final name = _collectionName(c);
+      if (c['has_records'] == false) {
+        _recordTotals[name] = 0;
+      } else {
+        names.add(name);
+      }
+    }
+    final api = ScrollAPI();
+    for (var i = 0; i < names.length; i += 6) {
+      final batch = names.skip(i).take(6).toList();
+      final totals = await Future.wait(
+        batch.map(
+          (n) => api.adminCollectionRecordTotal(n).catchError((_) => null),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        for (var j = 0; j < batch.length; j++) {
+          if (totals[j] case final total?) _recordTotals[batch[j]] = total;
+        }
+      });
+    }
+  }
+
   String _collectionCount(Map<String, dynamic> value) {
+    if (_recordTotals[_collectionName(value)] case final total?) {
+      return '$total';
+    }
     final raw =
         value['count'] ??
         value['record_count'] ??

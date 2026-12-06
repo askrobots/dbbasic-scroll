@@ -1479,6 +1479,17 @@ No markdown, no backticks, no explanations. Only JSON.''';
     ]);
   }
 
+  /// How many records a collection holds (the `total` of a one-record page),
+  /// or null when the server doesn't say.
+  Future<int?> adminCollectionRecordTotal(String collection) async {
+    final name = _pathSegment(collection);
+    final result = await _getRaw(
+      _objUrl('admin/collections/$name/records?limit=1'),
+    );
+    if (result is Map && result['total'] is int) return result['total'] as int;
+    return null;
+  }
+
   /// Global search across searchable collections (schemas with a `search`
   /// key opt in). Permission-aware server-side: denied collections are
   /// skipped, row filters and field redaction apply before matching.
