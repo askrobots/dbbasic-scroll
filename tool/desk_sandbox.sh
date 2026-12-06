@@ -94,8 +94,10 @@ done
 # version history can be tested locally.
 [[ ${SOURCE_WRITES:-0} == 1 ]] && env_args+=("DBBASIC_ENABLE_SOURCE_WRITES=true")
 
-(cd $SB/code && env "${env_args[@]}" nohup "$PY" -m uvicorn object_server:app \
-   --host 127.0.0.1 --port "$PORT" --log-level info < /dev/null > "$ABS/server.log" 2>&1 & echo $! > "$ABS/server.pid")
+# exec, so the pid file holds the server itself, not a subshell.
+(cd $SB/code && exec env "${env_args[@]}" nohup "$PY" -m uvicorn object_server:app \
+   --host 127.0.0.1 --port "$PORT" --log-level info) < /dev/null > "$ABS/server.log" 2>&1 &
+echo $! > "$ABS/server.pid"
 for _ in $(seq 40); do curl -sf -m 2 "$URL/health" >/dev/null && break; sleep 0.5; done
 curl -sf -m 2 "$URL/health" >/dev/null || { echo "server failed to start; see $SB/server.log" >&2; tail -20 $SB/server.log >&2; exit 1; }
 echo "sandbox up at $URL (commit $COMMIT)"

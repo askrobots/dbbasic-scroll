@@ -3,11 +3,12 @@
 # object server. Needs no credentials and never talks to a real server.
 #
 # Note: this builds into the same build/ dir as `flutter run`; quit a running
-# dev instance first (the script warns if one is running).
+# dev instance first (the script stops if one is running from build/). A copy
+# installed elsewhere can stay open: tests use mock storage, not its settings.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if pgrep -x dbbasic_scroll >/dev/null; then
-  echo "A dbbasic_scroll instance is running; quit it first (it shares build/)." >&2
+if pgrep -f "$PWD/build/.*/dbbasic_scroll" >/dev/null; then
+  echo "A dbbasic_scroll instance is running from build/; quit it first (it shares build/)." >&2
   exit 2
 fi
 # "all": every UI test file, one flutter invocation each (macOS can't start a
