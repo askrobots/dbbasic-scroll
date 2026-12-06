@@ -18,8 +18,9 @@ void main() {
         isTrue,
       );
       expect(hasObject(['action_nav_entries'], 'action_nav_entries'), isTrue);
-      // Unknown list: try, as before.
-      expect(hasObject([], 'action_nav_entries'), isTrue);
+      // Unreadable list: try. An empty list: the server has none.
+      expect(hasObject(null, 'action_nav_entries'), isTrue);
+      expect(hasObject([], 'action_nav_entries'), isFalse);
     });
 
     test('action_nav_entries answer → groups; zero attention is dropped', () {

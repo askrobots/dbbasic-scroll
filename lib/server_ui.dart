@@ -114,11 +114,12 @@ NavMenu navMenuFromRows(List<Map> rows) {
   ], const []);
 }
 
-/// Whether GET /objects listed [id]. An empty or unreadable list counts as
-/// "maybe": the caller then just tries, as before.
+/// Whether GET /objects listed [id]. An unreadable list (null) counts as
+/// "maybe": the caller then just tries. An empty list is a real answer: the
+/// server has no objects (a fresh or older server), so not there.
 @visibleForTesting
-bool hasObject(List<dynamic> objects, String id) {
-  if (objects.isEmpty) return true;
+bool hasObject(List<dynamic>? objects, String id) {
+  if (objects == null) return true;
   for (final o in objects) {
     if (o == id) return true;
     if (o is Map && (o['object_id'] ?? o['id'] ?? o['name']) == id) {
@@ -139,7 +140,7 @@ Future<NavMenu?> fetchNavMenu() async {
   // Only when the object exists: calling a missing object is logged by the
   // server as an execution_error, so a server without app-nav would get one
   // in its ops log on every Home load.
-  if (hasObject(await api.listObjects(), 'action_nav_entries')) {
+  if (hasObject(await api.listObjectsIfReadable(), 'action_nav_entries')) {
     final res = await api.rawRequest(
       'GET',
       '${base}objects/action_nav_entries?format=json',

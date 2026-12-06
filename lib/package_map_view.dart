@@ -242,9 +242,16 @@ class _PackageMapViewState extends State<PackageMapView> {
       key: const Key('map-system'),
       children: [
         Text(
-          '$onServer packages on this server'
-          '${unowned.objectCount > 0 ? ', and ${unowned.objectCount} objects in no package' : ''}. '
-          'Open one to see its objects; open an object to watch it live.',
+          onServer == 0 && unowned.objectCount == 0
+              ? 'Nothing is installed on this server yet: no packages and no '
+                    'objects. "Show available packages" lists what could be '
+                    'installed (Admin › Packages installs them).'
+              : '${onServer == 1 ? '1 package' : '$onServer packages'} on '
+                    'this server'
+                    '${unowned.objectCount > 0 ? ', and ${unowned.objectCount} '
+                              '${unowned.objectCount == 1 ? 'object' : 'objects'} in no package' : ''}. '
+                    'Open one to see its objects; open an object to watch it '
+                    'live.',
           style: const TextStyle(fontSize: 12, color: Colors.white54),
         ),
         const SizedBox(height: 12),

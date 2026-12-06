@@ -1816,6 +1816,17 @@ No markdown, no backticks, no explanations. Only JSON.''';
     return [];
   }
 
+  /// GET /objects, or null when the answer isn't a listing (refused,
+  /// unreachable): an empty list then really means "no objects".
+  Future<List<dynamic>?> listObjectsIfReadable() async {
+    final result = await _getRaw(_objUrl('objects?format=json'));
+    if (result is Map && result['objects'] is List) {
+      return result['objects'] as List;
+    }
+    if (result is List) return result;
+    return null;
+  }
+
   Future<dynamic> executeObject(
     String objectId, {
     String method = 'GET',
