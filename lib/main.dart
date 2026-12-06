@@ -14,6 +14,7 @@ import 'server_apps.dart';
 import 'view_renderer.dart';
 import 'query_view.dart';
 import 'realtime.dart';
+import 'daemon_format.dart';
 import 'replication.dart';
 import 'replication_view.dart';
 import 'schema_form.dart';
@@ -6273,7 +6274,9 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
               : const ['message_id', 'id', 'key'],
         ) ??
         '${kind == _DaemonListKind.scheduler ? 'task' : 'message'} ${index + 1}';
-    final status = _rowStatus(row);
+    final error = kind == _DaemonListKind.scheduler ? taskError(row) : null;
+    // The server keeps such a task "active"; say plainly that it can't run.
+    final status = error != null ? "can't run" : _rowStatus(row);
     final detail = _daemonDetailLine(row, kind);
     final contextValue = _daemonContextValue(row, kind);
 
@@ -6288,7 +6291,10 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
                     children: [
                       Expanded(child: _daemonIdBlock(id, detail)),
                       const SizedBox(width: 8),
-                      _statusChip(_titleCase(status), _statusTone(status)),
+                      _statusChip(
+                        _titleCase(status),
+                        _daemonTone(status, error),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -6317,7 +6323,7 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
                       alignment: Alignment.centerLeft,
                       child: _statusChip(
                         _titleCase(status),
-                        _statusTone(status),
+                        _daemonTone(status, error),
                       ),
                     ),
                   ),
@@ -6346,11 +6352,30 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Colors.white10),
           ),
-          child: rowBody,
+          child: error == null
+              ? rowBody
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    rowBody,
+                    const SizedBox(height: 6),
+                    SelectableText(
+                      error,
+                      maxLines: 3,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                  ],
+                ),
         );
       },
     );
   }
+
+  Color _daemonTone(String status, String? error) =>
+      error != null ? Colors.redAccent : _statusTone(status);
 
   Widget _daemonIdBlock(String id, String detail) {
     return Column(
@@ -6618,6 +6643,9 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
       ];
       if (parts.isNotEmpty) return parts.join(' | ');
     }
+    if (kind == _DaemonListKind.scheduler) {
+      if (scheduleText(row) case final text?) return text;
+    }
     return _firstString(
           row,
           kind == _DaemonListKind.scheduler
@@ -6641,6 +6669,7 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
             'handler',
             'object_id',
             'method',
+            'last_run',
             'last_run_at',
             'updated_at',
           ]
@@ -6656,7 +6685,8 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
     for (final key in preferred) {
       final value = row[key];
       if (_isDetailValue(value)) {
-        pieces.add('${_titleCase(key)}: ${_valueLabel(value)}');
+        final text = epochText(value) ?? _valueLabel(value);
+        pieces.add('${_titleCase(key)}: $text');
       }
     }
     if (pieces.isEmpty) {

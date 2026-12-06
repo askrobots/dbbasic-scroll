@@ -114,6 +114,20 @@ NavMenu navMenuFromRows(List<Map> rows) {
   ], const []);
 }
 
+/// Whether GET /objects listed [id]. An empty or unreadable list counts as
+/// "maybe": the caller then just tries, as before.
+@visibleForTesting
+bool hasObject(List<dynamic> objects, String id) {
+  if (objects.isEmpty) return true;
+  for (final o in objects) {
+    if (o == id) return true;
+    if (o is Map && (o['object_id'] ?? o['id'] ?? o['name']) == id) {
+      return true;
+    }
+  }
+  return false;
+}
+
 Future<NavMenu?> fetchNavMenu() async {
   final api = ScrollAPI();
   final base = api.objectServerUrl;
@@ -122,14 +136,19 @@ Future<NavMenu?> fetchNavMenu() async {
   // a read. GET is what the server's own web nav fetches on every page, so
   // Scroll's Home costs the server exactly what a browser page view does
   // (one DEBUG line in the object's log; every object run writes one).
-  final res = await api.rawRequest(
-    'GET',
-    '${base}objects/action_nav_entries?format=json',
-  );
-  final body = res['body'];
-  if (res['status'] == 200 && body is Map && body['groups'] is List) {
-    final menu = parseNavMenu(body);
-    if (!menu.isEmpty) return menu;
+  // Only when the object exists: calling a missing object is logged by the
+  // server as an execution_error, so a server without app-nav would get one
+  // in its ops log on every Home load.
+  if (hasObject(await api.listObjects(), 'action_nav_entries')) {
+    final res = await api.rawRequest(
+      'GET',
+      '${base}objects/action_nav_entries?format=json',
+    );
+    final body = res['body'];
+    if (res['status'] == 200 && body is Map && body['groups'] is List) {
+      final menu = parseNavMenu(body);
+      if (!menu.isEmpty) return menu;
+    }
   }
   final rows = await api.rawRequest(
     'GET',

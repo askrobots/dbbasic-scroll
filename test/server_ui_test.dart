@@ -4,6 +4,24 @@ import 'package:dbbasic_scroll/server_ui.dart';
 
 void main() {
   group('launcher (nav_entries)', () {
+    test('only calls action_nav_entries when the server lists it', () {
+      final objects = [
+        {'object_id': 'action_confirm_count', 'path': 'action/x.py'},
+        {'object_id': 'hook_x'},
+      ];
+      expect(hasObject(objects, 'action_nav_entries'), isFalse);
+      expect(
+        hasObject([
+          ...objects,
+          {'object_id': 'action_nav_entries'},
+        ], 'action_nav_entries'),
+        isTrue,
+      );
+      expect(hasObject(['action_nav_entries'], 'action_nav_entries'), isTrue);
+      // Unknown list: try, as before.
+      expect(hasObject([], 'action_nav_entries'), isTrue);
+    });
+
     test('action_nav_entries answer → groups; zero attention is dropped', () {
       final menu = parseNavMenu({
         'ok': true,
