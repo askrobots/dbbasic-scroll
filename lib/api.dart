@@ -1384,6 +1384,25 @@ No markdown, no backticks, no explanations. Only JSON.''';
     return _getRaw(_objUrl('admin/objects/$id?version=$version'));
   }
 
+  /// The newest [tail] log entries (oldest to newest within the page), as
+  /// the whole answer: servers with the tail read (object server c4aa8d8+)
+  /// include "order" and "newest_entry_id"; older ones answer 400 or ignore
+  /// tail. Null when unreachable.
+  Future<Map<String, dynamic>?> getAdminObjectLogTail(
+    String objectId, {
+    int tail = 50,
+  }) async {
+    final id = _pathSegment(objectId);
+    final res = await rawRequest(
+      'GET',
+      _objUrl('admin/objects/$id?logs=true&tail=$tail'),
+    );
+    final body = res['body'];
+    return body is Map<String, dynamic>
+        ? {...body, '_status': res['status']}
+        : null;
+  }
+
   Future<List<dynamic>> getAdminObjectSourceChanges(
     String objectId, {
     int limit = 100,

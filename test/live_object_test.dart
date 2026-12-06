@@ -77,4 +77,63 @@ def POST(request):
     );
     expect(logTimeText('soon'), 'soon');
   });
+
+  group('method inputs read from the source', () {
+    const src = '''
+def GET(request):
+    return {}
+
+def POST(req, ctx=None):
+    step = int(req.get("step", 1))
+    label = req.get('label', "hello")
+    ratio = req.get("ratio", 0.5)
+    dry = req.get("dry_run", False)
+    who = req.get("who")
+    order = req["order_id"]
+    again = req.get("step", 2)
+    return {}
+
+def helper(request):
+    return request.get("not_post", 9)
+''';
+
+    test('names, types, defaults and required, in order', () {
+      final inputs = methodInputs(src, 'POST');
+      expect(inputs.map((i) => i.name), [
+        'step',
+        'label',
+        'ratio',
+        'dry_run',
+        'who',
+        'order_id',
+      ]);
+      expect(inputs[0].type, 'integer');
+      expect(inputs[0].defaultValue, 1);
+      expect(inputs[1].defaultValue, 'hello');
+      expect(inputs[2].type, 'number');
+      expect(inputs[3].type, 'boolean');
+      expect(inputs[4].type, 'text');
+      expect(inputs[4].required, isFalse);
+      expect(inputs[5].required, isTrue);
+      expect(methodInputs(src, 'GET'), isEmpty);
+      expect(methodInputs(null, 'POST'), isEmpty);
+    });
+
+    test(
+      'form values become a typed payload; empty optionals are left out',
+      () {
+        final inputs = methodInputs(src, 'POST');
+        expect(
+          formPayload(inputs, {
+            'step': '3',
+            'label': '',
+            'ratio': '1.5',
+            'dry_run': 'true',
+            'order_id': 'o-1',
+          }),
+          {'step': 3, 'ratio': 1.5, 'dry_run': true, 'order_id': 'o-1'},
+        );
+      },
+    );
+  });
 }

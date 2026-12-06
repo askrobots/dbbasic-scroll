@@ -99,3 +99,130 @@ String logTimeText(Object? timestamp) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(l.hour)}:${two(l.minute)}:${two(l.second)}';
 }
+
+/// One input a method reads from its request, found in its source.
+class MethodInput {
+  final String name;
+
+  /// 'number', 'integer', 'boolean' or 'text' (from the default's literal).
+  final String type;
+
+  /// The default as written in the source (null when none).
+  final Object? defaultValue;
+
+  /// `request["name"]` (no default): the call fails without it.
+  final bool required;
+
+  const MethodInput(
+    this.name, {
+    this.type = 'text',
+    this.defaultValue,
+    this.required = false,
+  });
+
+  @override
+  String toString() => 'MethodInput($name, $type, $defaultValue, $required)';
+}
+
+/// The body of top-level `def METHOD(...)`, up to the next top-level line.
+String? methodBody(String source, String method) {
+  final lines = source.split('\n');
+  final start = lines.indexWhere(
+    (l) => RegExp('^def\\s+${RegExp.escape(method)}\\s*\\(').hasMatch(l),
+  );
+  if (start < 0) return null;
+  final body = <String>[];
+  for (var i = start + 1; i < lines.length; i++) {
+    final l = lines[i];
+    if (l.isNotEmpty &&
+        !l.startsWith(' ') &&
+        !l.startsWith('\t') &&
+        !l.startsWith('#')) {
+      break;
+    }
+    body.add(l);
+  }
+  return body.join('\n');
+}
+
+/// Inputs a method reads, in order: `request.get("x", default)`,
+/// `request.get("x")` and `request["x"]` (the parameter may be named
+/// anything; it is the first one of the def). Not a declaration, a reading
+/// of the code, so the JSON box stays available.
+List<MethodInput> methodInputs(String? source, String method) {
+  if (source == null) return const [];
+  final def = RegExp(
+    '^def\\s+${RegExp.escape(method)}\\s*\\(\\s*([A-Za-z_]\\w*)',
+    multiLine: true,
+  ).firstMatch(source);
+  final body = methodBody(source, method);
+  if (def == null || body == null) return const [];
+  final req = RegExp.escape(def.group(1)!);
+  final found = <String, MethodInput>{};
+  final get = RegExp(
+    '$req\\.get\\(\\s*([\'"])(\\w+)\\1\\s*(?:,\\s*([^)]*?))?\\s*\\)',
+  );
+  final index = RegExp('$req\\[\\s*([\'"])(\\w+)\\1\\s*\\]');
+  final hits = <(int, MethodInput)>[];
+  for (final m in get.allMatches(body)) {
+    final literal = m.group(3);
+    final (type, value) = _literal(literal);
+    hits.add((
+      m.start,
+      MethodInput(m.group(2)!, type: type, defaultValue: value),
+    ));
+  }
+  for (final m in index.allMatches(body)) {
+    hits.add((m.start, MethodInput(m.group(2)!, required: true)));
+  }
+  hits.sort((a, b) => a.$1.compareTo(b.$1));
+  for (final (_, input) in hits) {
+    final seen = found[input.name];
+    if (seen == null) {
+      found[input.name] = input;
+    } else if (input.required && !seen.required) {
+      found[input.name] = MethodInput(
+        seen.name,
+        type: seen.type,
+        defaultValue: seen.defaultValue,
+        required: true,
+      );
+    }
+  }
+  return found.values.toList();
+}
+
+(String, Object?) _literal(String? text) {
+  final t = text?.trim();
+  if (t == null || t.isEmpty || t == 'None') return ('text', null);
+  if (t == 'True') return ('boolean', true);
+  if (t == 'False') return ('boolean', false);
+  if (RegExp(r'^-?\d+$').hasMatch(t)) return ('integer', int.parse(t));
+  if (RegExp(r'^-?\d*\.\d+$').hasMatch(t)) return ('number', double.parse(t));
+  final quoted = RegExp('^([\'"])(.*)\\1\$').firstMatch(t);
+  if (quoted != null) return ('text', quoted.group(2));
+  return ('text', null); // an expression: no usable default
+}
+
+/// The JSON payload for a form: values typed per input; empty optional
+/// fields are left out so the method's own default applies.
+Map<String, dynamic> formPayload(
+  List<MethodInput> inputs,
+  Map<String, String> values,
+) {
+  final out = <String, dynamic>{};
+  for (final input in inputs) {
+    final raw = values[input.name]?.trim() ?? '';
+    if (input.type == 'boolean') {
+      if (raw.isNotEmpty) out[input.name] = raw == 'true';
+      continue;
+    }
+    if (raw.isEmpty) continue;
+    out[input.name] = switch (input.type) {
+      'integer' => int.tryParse(raw) ?? raw,
+      'number' => num.tryParse(raw) ?? raw,
+      _ => raw,
+    };
+  }
+  return out;
+}

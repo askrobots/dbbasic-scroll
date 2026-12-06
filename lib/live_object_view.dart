@@ -44,6 +44,14 @@ class _LiveObjectViewState extends State<LiveObjectView>
   bool _logsTruncated = false;
   Object? _versionCount;
   Object? _logCount;
+
+  /// Whether the server has the newest-first log read (?logs=true&tail=N);
+  /// null until the first try. With it, new lines are spotted by the newest
+  /// entry's id and metadata (which counts every log file) is read only
+  /// every few looks, to catch source changes.
+  bool? _tailRead;
+  Object? _newestLogId;
+  int _looks = 0;
   String? _problem;
   DateTime? _checkedAt;
 
@@ -58,6 +66,9 @@ class _LiveObjectViewState extends State<LiveObjectView>
 
   String _method = 'GET';
   final _payload = TextEditingController(text: '{}');
+
+  /// Form values for the inputs read from the method's source, by name.
+  final Map<String, String> _formValues = {};
   bool _running = false;
   Map<String, dynamic>? _lastRun;
 
@@ -79,9 +90,14 @@ class _LiveObjectViewState extends State<LiveObjectView>
         _logs = [];
         _versionCount = null;
         _logCount = null;
+        _tailRead = null;
+        _newestLogId = null;
+        _looks = 0;
         _lastRun = null;
         _problem = null;
         _method = 'GET';
+        _formValues.clear();
+        _payload.text = '{}';
       });
       _poll(initial: true);
     } else if (old.sourceRevision != widget.sourceRevision) {
@@ -128,7 +144,16 @@ class _LiveObjectViewState extends State<LiveObjectView>
     final id = widget.objectId;
     final api = ScrollAPI();
     try {
-      final meta = await api.getAdminObjectMetadata(id);
+      _looks++;
+      final readMeta =
+          initial ||
+          _tailRead != true ||
+          _source == null ||
+          _versionCount == null || // after a save: refetch the source now
+          _looks % 5 == 0;
+      final meta = readMeta
+          ? await api.getAdminObjectMetadata(id)
+          : <String, dynamic>{'version_count': _versionCount};
       if (!mounted || id != widget.objectId) return;
       if (meta == null) {
         setState(() {
@@ -162,7 +187,26 @@ class _LiveObjectViewState extends State<LiveObjectView>
       var logs = _logs;
       var newIds = <String>{};
       var truncated = _logsTruncated;
-      if (logCount != _logCount) {
+      Map<String, dynamic>? tail;
+      if (_tailRead != false) {
+        tail = await api.getAdminObjectLogTail(id);
+        if (!mounted || id != widget.objectId) return;
+        final supported =
+            tail != null && tail['_status'] == 200 && tail.containsKey('order');
+        if (_tailRead == null && tail != null) _tailRead = supported;
+        if (!supported) tail = null;
+      }
+      if (tail != null) {
+        final newest = tail['newest_entry_id'];
+        if (newest != _newestLogId || _logs.isEmpty) {
+          final raw = tail['logs'] is List ? tail['logs'] as List : const [];
+          logs = raw.whereType<Map>().map(Map<String, dynamic>.from).toList();
+          truncated = false;
+          if (_newestLogId != null) newIds = newLogIds(_logs, logs);
+          if (newIds.isNotEmpty) changed = true;
+          _newestLogId = newest;
+        }
+      } else if (logCount != _logCount) {
         final count = logCount is num ? logCount.toInt() : maxLogRead;
         final raw = await api.getAdminObjectLogs(
           id,
@@ -245,6 +289,13 @@ class _LiveObjectViewState extends State<LiveObjectView>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _tryItBar(context),
+        if (methodInputs(_source, _method) case final inputs
+            when inputs.isNotEmpty)
+          // Keyed by object and method so fields start empty after a switch.
+          KeyedSubtree(
+            key: ValueKey('form-${widget.objectId}-$_method'),
+            child: _inputForm(context, inputs),
+          ),
         if (_lastRun != null) _runResult(context),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
@@ -365,7 +416,12 @@ class _LiveObjectViewState extends State<LiveObjectView>
                   ),
                 ),
             ],
-            onChanged: (m) => setState(() => _method = m ?? _method),
+            onChanged: (m) => setState(() {
+              if (m == null || m == _method) return;
+              _method = m;
+              _formValues.clear();
+              _payload.text = '{}';
+            }),
           ),
           if (otherMethods(_source) case final others
               when others.isNotEmpty) ...[
@@ -408,6 +464,101 @@ class _LiveObjectViewState extends State<LiveObjectView>
                   )
                 : const Icon(Icons.play_arrow, size: 16),
             label: Text('Run $_method'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A field per input the method reads; editing one rewrites the JSON box
+  /// (the JSON stays editable for anything the scan missed).
+  Widget _inputForm(BuildContext context, List<MethodInput> inputs) {
+    void changed(String name, String value) {
+      setState(() {
+        _formValues[name] = value;
+        _payload.text = jsonEncode(formPayload(inputs, _formValues));
+      });
+    }
+
+    return Container(
+      key: const Key('live-object-form'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final input in inputs)
+                if (input.type == 'boolean')
+                  SizedBox(
+                    width: 200,
+                    child: DropdownButtonFormField<String>(
+                      key: Key('live-input-${input.name}'),
+                      initialValue: _formValues[input.name] ?? '',
+                      isDense: true,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: input.name,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: '',
+                          child: Text(
+                            'default (${input.defaultValue == true ? 'yes' : 'no'})',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        const DropdownMenuItem(
+                          value: 'true',
+                          child: Text('yes', style: TextStyle(fontSize: 12)),
+                        ),
+                        const DropdownMenuItem(
+                          value: 'false',
+                          child: Text('no', style: TextStyle(fontSize: 12)),
+                        ),
+                      ],
+                      onChanged: (v) => changed(input.name, v ?? ''),
+                    ),
+                  )
+                else
+                  SizedBox(
+                    width: 200,
+                    child: TextFormField(
+                      key: Key('live-input-${input.name}'),
+                      initialValue: _formValues[input.name] ?? '',
+                      keyboardType:
+                          input.type == 'integer' || input.type == 'number'
+                          ? TextInputType.number
+                          : TextInputType.text,
+                      style: const TextStyle(fontSize: 12),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: '${input.name}${input.required ? ' *' : ''}',
+                        hintText: input.defaultValue == null
+                            ? (input.required ? 'required' : 'optional')
+                            : 'default ${input.defaultValue}',
+                        helperText: input.type == 'text' ? null : input.type,
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (v) => changed(input.name, v),
+                    ),
+                  ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Fields read from the source: a guess, not a contract. Edit the '
+            'JSON above for anything this missed.',
+            style: TextStyle(fontSize: 11, color: Colors.white38),
           ),
         ],
       ),

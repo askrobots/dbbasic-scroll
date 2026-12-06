@@ -141,9 +141,20 @@ void main() {
     await pumpFor(tester, const Duration(milliseconds: 500));
     await tester.tap(find.text('POST').last);
     await pumpFor(tester, const Duration(milliseconds: 300));
-    await tester.enterText(
-      find.byKey(const Key('live-object-payload')),
-      '{"step": 3}',
+    // The form has a field read from POST's source: step, an integer.
+    await pumpUntilFound(tester, find.byKey(const Key('live-input-step')));
+    expect(find.textContaining('a guess, not a contract'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('live-input-step')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('live-input-step')), '3');
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('live-object-payload')))
+          .controller
+          ?.text,
+      '{"step":3}',
+      reason: 'the form writes the JSON',
     );
     await tester.tap(find.byKey(const Key('live-object-run')));
     await pumpUntilFound(tester, stateValue('count', '3'));
