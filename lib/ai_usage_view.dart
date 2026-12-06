@@ -162,7 +162,7 @@ class _AIUsageViewState extends State<AIUsageView> {
     if (status is! int || status < 200 || status >= 300) {
       setState(() {
         _loading = false;
-        _error = httpFailure(status, result['error']);
+        _error = requestFailure(result);
       });
       return;
     }

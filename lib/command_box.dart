@@ -396,10 +396,9 @@ class _CommandBoxState extends State<CommandBox> {
         final body = res['body'];
         final ok = status is int && status >= 200 && status < 300;
         if (!ok) {
-          final err = body is Map ? body['error'] : null;
           _snack(
             'Couldn\'t save the ${singular(c.collection!).toLowerCase()}: '
-            '${err ?? 'HTTP $status'}',
+            '${requestFailure(res)}',
             error: true,
           );
           return;

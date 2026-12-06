@@ -326,15 +326,12 @@ Future<String?> createServerRecord(
       ? (body['record'] as Map)['id']?.toString()
       : null;
   if (context.mounted) {
-    final detail = body is Map && body['error'] != null
-        ? ': ${body['error']}'
-        : '';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           ok
               ? 'Created in $collection'
-              : 'Create failed (${httpFailure(status, res['error'])})$detail',
+              : 'Create failed (${requestFailure(res)})',
         ),
       ),
     );
@@ -391,13 +388,7 @@ bool _ok(Map<String, dynamic> res) {
   return s is int && s >= 200 && s < 300;
 }
 
-String _why(Map<String, dynamic> res) {
-  final body = res['body'];
-  final detail = body is Map && body['error'] != null
-      ? ': ${body['error']}'
-      : '';
-  return '${httpFailure(res['status'], res['error'])}$detail';
-}
+String _why(Map<String, dynamic> res) => requestFailure(res);
 
 /// Edit [record] in [collection]. Uses the schema form when the schema is
 /// readable, else a field-by-field editor built from the record itself

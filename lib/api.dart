@@ -114,6 +114,48 @@ String httpFailure(Object? status, [Object? error]) {
   return 'HTTP ${status ?? error ?? '?'}';
 }
 
+/// Text for a failed request from its whole answer (`{status, body}` or
+/// `{error}` from [ScrollAPI.rawRequest]): like [httpFailure], but it says
+/// what the server said. A permission refusal (403 "forbidden") quotes the
+/// deciding rule's reason (object server DRON 0.3: a require rule's reason
+/// is the refusal text) and names any refused fields; a 503 with a
+/// documented code says which part of the server is down.
+String requestFailure(Map<String, dynamic>? res) {
+  if (res == null) return "Couldn't reach the server.";
+  final status = res['status'];
+  final body = res['body'];
+  final map = body is Map ? body : const {};
+  final said = map['error'] ?? map['detail'] ?? map['message'];
+  final saidText = said is String && said.trim().isNotEmpty
+      ? said.trim()
+      : null;
+  if (status == null) {
+    return "Couldn't reach the server"
+        "${res['error'] != null ? ': ${res['error']}' : '.'}";
+  }
+  if (status == 403 && map['code'] == 'forbidden') {
+    final fields = [
+      ...?(map['denied_fields'] as List?)?.map((f) => '$f'),
+      if (map['field'] is String) map['field'] as String,
+    ];
+    return 'Refused by the permission policy (403)'
+        '${saidText != null ? ': $saidText' : ''}'
+        '${fields.isEmpty ? '' : ' Fields: ${fields.join(', ')}.'}'
+        ' Admin roles are never refused; Permissions › Rules lists who may '
+        'do what.';
+  }
+  if (status == 503) {
+    final problem = serverProblemMessage(map);
+    if (problem != null) return '$problem (HTTP 503)';
+  }
+  if (status == 404 && saidText != null) {
+    return 'Not found (404): $saidText. With permissions on, a record this '
+        "connection may not read also answers 404.";
+  }
+  final base = httpFailure(status, res['error']);
+  return saidText == null ? base : '$base: $saidText';
+}
+
 /// Status-bar wording for a 503 body with a code the server documents, or
 /// null for any other body.
 String? serverProblemMessage(Object? body) {

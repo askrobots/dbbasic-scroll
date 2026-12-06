@@ -12251,7 +12251,7 @@ class _PackageManagerViewState extends State<PackageManagerView> {
         SnackBar(
           content: Text(
             '${isUpgrade ? 'Upgrade' : 'Install'} failed: '
-            '${httpFailure(code, result['error'])}',
+            '${requestFailure(result)}',
           ),
           backgroundColor: Colors.red[800],
         ),
@@ -12383,9 +12383,7 @@ class _PackageManagerViewState extends State<PackageManagerView> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Resolve failed: ${httpFailure(code, result['error'])}',
-          ),
+          content: Text('Resolve failed: ${requestFailure(result)}'),
           backgroundColor: Colors.red[800],
         ),
       );
@@ -12496,28 +12494,16 @@ class _PackageManagerViewState extends State<PackageManagerView> {
                   ),
                   child: SingleChildScrollView(
                     child: SelectableText.rich(
-                      TextSpan(
-                        children: [
-                          for (final (type, line) in diff)
-                            TextSpan(
-                              text:
-                                  '${switch (type) {
-                                    'add' => '+',
-                                    'remove' => '-',
-                                    _ => ' ',
-                                  }} $line\n',
-                              style: TextStyle(
-                                fontFamily: 'Menlo',
-                                fontSize: 11.5,
-                                height: 1.4,
-                                color: switch (type) {
-                                  'add' => Colors.green[300],
-                                  'remove' => Colors.red[300],
-                                  _ => Colors.white38,
-                                },
-                              ),
-                            ),
-                        ],
+                      diffSpan(
+                        diff,
+                        artifact is Map && artifact['kind'] == 'object'
+                            ? CodeLanguage.python
+                            : CodeLanguage.json,
+                        base: const TextStyle(
+                          fontFamily: 'Menlo',
+                          fontSize: 11.5,
+                          height: 1.4,
+                        ),
                       ),
                     ),
                   ),
@@ -15101,7 +15087,7 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
           ok
               ? '$collection/$recordId is now '
                     '${makePublic ? 'public' : 'private'}'
-              : 'Update failed: ${httpFailure(status, result['error'])}',
+              : 'Update failed: ${requestFailure(result)}',
         ),
         backgroundColor: ok ? Colors.green[800] : Colors.red[800],
       ),
@@ -15428,7 +15414,7 @@ class _OpsEventsViewState extends State<OpsEventsView> {
     if (status is! int || status < 200 || status >= 300) {
       setState(() {
         _loading = false;
-        _error = httpFailure(status, result['error']);
+        _error = requestFailure(result);
       });
       return;
     }
@@ -16648,7 +16634,10 @@ class _FileManagerViewState extends State<FileManagerView> {
       text: _objectFilterController.text.trim(),
     );
     final nameController = TextEditingController();
-    final contentController = TextEditingController();
+    // Colours the content by the file name's extension (.py, .json, .sql).
+    final contentController = CodeEditingController(
+      language: CodeLanguage.plain,
+    );
     bool overwrite = false;
     final submitted = await showDialog<bool>(
       context: context,
@@ -16679,6 +16668,9 @@ class _FileManagerViewState extends State<FileManagerView> {
                         border: OutlineInputBorder(),
                       ),
                       style: const TextStyle(fontFamily: 'Menlo'),
+                      onChanged: (name) => setDialogState(
+                        () => contentController.language = languageFor(name),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     SizedBox(
@@ -17670,7 +17662,7 @@ class _SettingsViewState extends State<SettingsView> {
       } else if (status == 403) {
         _themeStatus = 'Switching the theme needs an admin session (got 403).';
       } else {
-        _themeStatus = 'Failed: ${httpFailure(status, result['error'])}';
+        _themeStatus = 'Failed: ${requestFailure(result)}';
       }
     });
   }
@@ -17722,7 +17714,7 @@ class _SettingsViewState extends State<SettingsView> {
       _serverKeyBusy = false;
       _serverKeyStatus = ok
           ? '$_service key stored on the server'
-          : 'Failed: ${httpFailure(status, result['error'])}';
+          : 'Failed: ${requestFailure(result)}';
       if (ok) _serviceKeyController.clear();
     });
     if (ok) _loadServerKeys();
@@ -17740,7 +17732,7 @@ class _SettingsViewState extends State<SettingsView> {
       _serverKeyBusy = false;
       _serverKeyStatus = ok
           ? '$service key removed'
-          : 'Failed: ${httpFailure(status, result['error'])}';
+          : 'Failed: ${requestFailure(result)}';
     });
     if (ok) _loadServerKeys();
   }
@@ -20380,7 +20372,7 @@ class _BackupViewState extends State<BackupView> {
       _statusIsError = !ok;
       _status = ok
           ? 'Backup created.'
-          : 'Backup failed: ${httpFailure(code, result['error'])}';
+          : 'Backup failed: ${requestFailure(result)}';
     });
     if (ok) _refresh();
   }

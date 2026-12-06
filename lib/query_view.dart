@@ -209,7 +209,7 @@ class _QueryViewState extends State<QueryView> {
       }
       final body = res['body'];
       if (status is! int || status >= 300 || body is! Map) {
-        error = httpFailure(status, res['error']);
+        error = requestFailure(res);
         break;
       }
       final page0 = (body['records'] as List? ?? const [])

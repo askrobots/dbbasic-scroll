@@ -106,4 +106,17 @@ def POST(request):  # count up
     );
     expect(span.toPlainText(), '1  def f():\n2      """a\n3  b"""\n4  ');
   });
+
+  test('a diff keeps markers and text, tints changed lines', () {
+    final span = diffSpan([
+      ('same', 'def f():'),
+      ('remove', '    return 1'),
+      ('add', '    return 2'),
+    ], CodeLanguage.python);
+    expect(span.toPlainText(), '  def f():\n-     return 1\n+     return 2\n');
+    final lines = span.children!.cast<TextSpan>();
+    expect(lines[0].style!.backgroundColor, isNull);
+    expect(lines[1].style!.backgroundColor, isNotNull);
+    expect(lines[2].style!.backgroundColor, isNotNull);
+  });
 }

@@ -429,13 +429,7 @@ String _q(Map<String, String> params) => params.entries
     )
     .join();
 
-String _failure(Map<String, dynamic> res) {
-  final body = res['body'];
-  final detail = body is Map && body['error'] != null
-      ? ': ${body['error']}'
-      : '';
-  return '${httpFailure(res['status'], res['error'])}$detail';
-}
+String _failure(Map<String, dynamic> res) => requestFailure(res);
 
 void _toast(BuildContext context, String text) {
   if (!context.mounted) return;

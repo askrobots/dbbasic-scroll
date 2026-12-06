@@ -342,6 +342,56 @@ TextSpan numberedSpan(
   return TextSpan(style: base, children: out);
 }
 
+/// A line diff as spans: a +/- marker, a tinted background for added and
+/// removed lines, and the code itself coloured. [lines] are (type, text)
+/// with type 'add', 'remove' or anything else for an unchanged line.
+TextSpan diffSpan(
+  List<(String, String)> lines,
+  CodeLanguage language, {
+  TextStyle? base,
+}) {
+  const addTint = Color(0x2E4CAF50);
+  const removeTint = Color(0x2EF44336);
+  final out = <InlineSpan>[];
+  for (final (type, line) in lines) {
+    final tint = switch (type) {
+      'add' => addTint,
+      'remove' => removeTint,
+      _ => null,
+    };
+    final marker = switch (type) {
+      'add' => '+ ',
+      'remove' => '- ',
+      _ => '  ',
+    };
+    final code = highlightSpan(line, language);
+    out.add(
+      TextSpan(
+        style: TextStyle(
+          backgroundColor: tint,
+          color: tint == null ? Colors.white54 : null,
+        ),
+        children: [
+          TextSpan(
+            text: marker,
+            style: TextStyle(
+              color: switch (type) {
+                'add' => Colors.green[300],
+                'remove' => Colors.red[300],
+                _ => Colors.white24,
+              },
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          code,
+          const TextSpan(text: '\n'),
+        ],
+      ),
+    );
+  }
+  return TextSpan(style: base, children: out);
+}
+
 /// Read-only, selectable, coloured code.
 class CodeText extends StatelessWidget {
   final String code;

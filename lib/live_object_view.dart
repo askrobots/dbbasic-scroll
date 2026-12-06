@@ -578,8 +578,7 @@ class _LiveObjectViewState extends State<LiveObjectView>
     } else if (status == null || status == 0) {
       text = "Couldn't reach the server. Nothing was run.";
     } else if (!ok) {
-      final error = body is Map ? (body['error'] ?? body['detail']) : null;
-      text = 'Refused ($status): ${error ?? _short(body)}';
+      text = requestFailure({'status': status, 'body': body});
     } else {
       text = _short(body);
     }
