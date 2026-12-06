@@ -838,7 +838,7 @@ class _CommandBoxState extends State<CommandBox> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                fontFamily: r.title.startsWith('/') ? 'monospace' : null,
+                fontFamily: r.title.startsWith('/') ? 'Menlo' : null,
                 color: dim ? Colors.white38 : null,
               ),
             ),
@@ -854,7 +854,7 @@ class _CommandBoxState extends State<CommandBox> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      fontFamily: r.arg!.startsWith('<') ? 'monospace' : null,
+                      fontFamily: r.arg!.startsWith('<') ? 'Menlo' : null,
                       color: Colors.white54,
                     ),
                   ),

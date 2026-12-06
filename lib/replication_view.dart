@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'code_highlight.dart';
 import 'data.dart';
 import 'replication.dart';
 
@@ -307,9 +308,9 @@ class _ReplicationViewState extends State<ReplicationView> {
           style: TextStyle(fontSize: 12, color: Colors.white54),
         ),
         children: [
-          SelectableText(
+          CodeText(
             const JsonEncoder.withIndent('  ').convert(rep),
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+            style: const TextStyle(fontFamily: 'Menlo', fontSize: 11),
           ),
         ],
       ),

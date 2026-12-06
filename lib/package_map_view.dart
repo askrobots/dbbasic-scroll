@@ -386,7 +386,7 @@ class _PackageMapViewState extends State<PackageMapView> {
                             id,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontFamily: 'monospace',
+                              fontFamily: 'Menlo',
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -423,10 +423,7 @@ class _PackageMapViewState extends State<PackageMapView> {
                   avatar: const Icon(Icons.storage_outlined, size: 14),
                   label: Text(
                     s,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                    ),
+                    style: const TextStyle(fontFamily: 'Menlo', fontSize: 11),
                   ),
                 ),
             ],

@@ -17,7 +17,10 @@ import 'realtime.dart';
 import 'daemon_format.dart';
 import 'live_object_view.dart';
 import 'ops_groups.dart';
+import 'code_highlight.dart';
 import 'package_map_view.dart';
+import 'policy_rules.dart';
+import 'policy_rules_view.dart';
 import 'replication.dart';
 import 'replication_view.dart';
 import 'schema_form.dart';
@@ -4651,7 +4654,7 @@ class _StationMonitorState extends State<StationMonitor> {
                       '${entry.value.$1.last.toStringAsFixed(1)}',
                       style: TextStyle(
                         fontSize: 10,
-                        fontFamily: 'monospace',
+                        fontFamily: 'Menlo',
                         color: entry.value.$2,
                       ),
                     ),
@@ -5135,12 +5138,12 @@ class _StationMonitorState extends State<StationMonitor> {
                       child: Container(
                         color: Colors.black26,
                         padding: const EdgeInsets.all(12),
-                        child: SelectableText(
+                        child: CodeText(
                           const JsonEncoder.withIndent(
                             '  ',
                           ).convert({'station': stationData, 'health': h}),
                           style: TextStyle(
-                            fontFamily: 'monospace',
+                            fontFamily: 'Menlo',
                             fontSize: 12,
                             color: Colors.white70,
                           ),
@@ -5432,7 +5435,7 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.white38,
-                  fontFamily: 'monospace',
+                  fontFamily: 'Menlo',
                 ),
               ),
               const Spacer(),
@@ -5871,7 +5874,7 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.white38,
-                        fontFamily: 'monospace',
+                        fontFamily: 'Menlo',
                       ),
                     ),
                   ],
@@ -6149,7 +6152,7 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.white38,
-                        fontFamily: 'monospace',
+                        fontFamily: 'Menlo',
                       ),
                     ),
                   ],
@@ -6408,7 +6411,7 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 12,
-            fontFamily: 'monospace',
+            fontFamily: 'Menlo',
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -6943,10 +6946,10 @@ class _DaemonStatusViewState extends State<DaemonStatusView> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white10),
             ),
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(status),
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.35,
               ),
@@ -7252,7 +7255,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
     final source =
         _sourceCode ?? await ScrollAPI().getAdminObjectSource(objectId);
     if (!mounted) return;
-    final controller = TextEditingController(text: source ?? '');
+    final controller = CodeEditingController(text: source ?? '');
     final submitted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -7271,7 +7274,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
                 labelText: 'Source code',
               ),
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 12,
                 height: 1.35,
               ),
@@ -7487,7 +7490,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
                                           id,
                                           style: TextStyle(
                                             fontSize: 12,
-                                            fontFamily: 'monospace',
+                                            fontFamily: 'Menlo',
                                           ),
                                         ),
                                         onTap: () => _selectObject(id),
@@ -7562,7 +7565,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
                 _selectedObject!,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
+                  fontFamily: 'Menlo',
                   fontSize: 14,
                 ),
               ),
@@ -7868,10 +7871,10 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white10),
             ),
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(value),
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.35,
               ),
@@ -8160,13 +8163,13 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: color.withValues(alpha: 0.18)),
                   ),
-                  child: SelectableText(
+                  child: CodeText(
                     const JsonEncoder.withIndent(
                       '  ',
                     ).convert(_sourceSaveResponse),
                     maxLines: 5,
                     style: const TextStyle(
-                      fontFamily: 'monospace',
+                      fontFamily: 'Menlo',
                       fontSize: 11,
                       height: 1.3,
                     ),
@@ -8177,14 +8180,14 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: SelectableText(
-                _sourceCode ?? '// Loading source...',
+              child: CodeText(
+                _sourceCode ?? '# Loading source...',
+                language: _sourceCode != null
+                    ? CodeLanguage.python
+                    : CodeLanguage.plain,
                 style: TextStyle(
-                  fontFamily: 'monospace',
                   fontSize: 13,
-                  color: _sourceCode != null
-                      ? Colors.green[300]
-                      : Colors.white24,
+                  color: _sourceCode != null ? Colors.white : Colors.white24,
                 ),
               ),
             ),
@@ -8439,7 +8442,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
                       ),
                       dataTextStyle: TextStyle(
                         fontSize: 13,
-                        fontFamily: 'monospace',
+                        fontFamily: 'Menlo',
                       ),
                       columns: const [
                         DataColumn(label: Text('KEY')),
@@ -8638,7 +8641,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: isCurrent ? Colors.green : Colors.white54,
-                              fontFamily: 'monospace',
+                              fontFamily: 'Menlo',
                             ),
                           ),
                         ),
@@ -8693,7 +8696,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
               text: '$time ',
               style: TextStyle(
                 color: Colors.white30,
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 12,
               ),
             ),
@@ -8701,7 +8704,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
               text: '[$level] ',
               style: TextStyle(
                 color: color,
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
@@ -8710,7 +8713,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
               text: msg,
               style: TextStyle(
                 color: Colors.white70,
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 12,
               ),
             ),
@@ -8908,7 +8911,10 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
     required String initialJson,
     String confirmLabel = 'Save Record',
   }) async {
-    final controller = TextEditingController(text: initialJson);
+    final controller = CodeEditingController(
+      text: initialJson,
+      language: CodeLanguage.json,
+    );
     String? parseError;
     final submitted = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -8933,7 +8939,7 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
                           labelText: 'Record JSON',
                         ),
                         style: const TextStyle(
-                          fontFamily: 'monospace',
+                          fontFamily: 'Menlo',
                           fontSize: 12,
                           height: 1.35,
                         ),
@@ -9195,7 +9201,7 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 13,
-                                  fontFamily: 'monospace',
+                                  fontFamily: 'Menlo',
                                 ),
                               ),
                               trailing: Text(
@@ -9253,7 +9259,7 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
+                  fontFamily: 'Menlo',
                 ),
               ),
               const SizedBox(width: 10),
@@ -9319,11 +9325,11 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(response),
               maxLines: 6,
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.3,
               ),
@@ -9560,7 +9566,7 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontWeight: FontWeight.w600,
-            fontFamily: 'monospace',
+            fontFamily: 'Menlo',
           ),
         ),
         if (preview.isNotEmpty) ...[
@@ -9625,7 +9631,7 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 10,
-                  fontFamily: 'monospace',
+                  fontFamily: 'Menlo',
                   color: Colors.white30,
                 ),
               ),
@@ -9669,7 +9675,7 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
                 when.length > 16 ? when.substring(0, 16) : when,
                 style: const TextStyle(
                   fontSize: 10,
-                  fontFamily: 'monospace',
+                  fontFamily: 'Menlo',
                   color: Colors.white30,
                 ),
               ),
@@ -10044,10 +10050,10 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white10),
             ),
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(value),
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.35,
               ),
@@ -10111,6 +10117,13 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
           ),
         );
         continue;
+      }
+      // Who may use it: the policy's rules for this collection, counted.
+      if (entry.key == 'permission') {
+        if (permissionSummaryWords(entry.value) case final words?) {
+          rows.add(MapEntry('rules', words));
+          continue;
+        }
       }
       rows.add(entry);
     }
@@ -10639,14 +10652,17 @@ class _ProbeCrudPanelState extends State<ProbeCrudPanel> {
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: Colors.white10),
             ),
-            child: SelectableText(
+            child: CodeText(
               _lastResponse == null
                   ? '// No response yet'
                   : const JsonEncoder.withIndent('  ').convert(_lastResponse),
+              language: _lastResponse == null
+                  ? CodeLanguage.plain
+                  : CodeLanguage.json,
               style: TextStyle(
                 fontSize: 11,
                 height: 1.35,
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 color: _lastResponse == null ? Colors.white24 : Colors.white70,
               ),
             ),
@@ -10997,8 +11013,9 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
     final schemaBody = detail['schema'] is Map
         ? _mapFromDynamic(detail['schema'])
         : detail;
-    final schemaController = TextEditingController(
+    final schemaController = CodeEditingController(
       text: const JsonEncoder.withIndent('  ').convert(schemaBody),
+      language: CodeLanguage.json,
     );
     final authorController = TextEditingController(text: 'scroll-operator');
     final messageController = TextEditingController();
@@ -11026,7 +11043,7 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
                           labelText: 'Schema JSON',
                         ),
                         style: const TextStyle(
-                          fontFamily: 'monospace',
+                          fontFamily: 'Menlo',
                           fontSize: 12,
                           height: 1.35,
                         ),
@@ -11254,7 +11271,7 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 13,
-                                  fontFamily: 'monospace',
+                                  fontFamily: 'Menlo',
                                 ),
                               ),
                               trailing: Text(
@@ -11310,7 +11327,7 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
+                  fontFamily: 'Menlo',
                 ),
               ),
               const SizedBox(width: 10),
@@ -11369,11 +11386,11 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(response),
               maxLines: 6,
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.3,
               ),
@@ -11574,7 +11591,7 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
                             Text(
                               name,
                               style: const TextStyle(
-                                fontFamily: 'monospace',
+                                fontFamily: 'Menlo',
                                 fontSize: 13,
                               ),
                             ),
@@ -11714,12 +11731,12 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
                     ),
                   )
                 : SingleChildScrollView(
-                    child: SelectableText(
+                    child: CodeText(
                       const JsonEncoder.withIndent(
                         '  ',
                       ).convert(_versionDetail),
                       style: const TextStyle(
-                        fontFamily: 'monospace',
+                        fontFamily: 'Menlo',
                         fontSize: 11,
                         height: 1.35,
                       ),
@@ -11912,10 +11929,10 @@ class _SchemaEditorViewState extends State<SchemaEditorView> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white10),
             ),
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(value),
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.35,
               ),
@@ -12321,7 +12338,7 @@ class _PackageManagerViewState extends State<PackageManagerView> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 12,
-                              fontFamily: 'monospace',
+                              fontFamily: 'Menlo',
                             ),
                           ),
                         ),
@@ -12490,7 +12507,7 @@ class _PackageManagerViewState extends State<PackageManagerView> {
                                     _ => ' ',
                                   }} $line\n',
                               style: TextStyle(
-                                fontFamily: 'monospace',
+                                fontFamily: 'Menlo',
                                 fontSize: 11.5,
                                 height: 1.4,
                                 color: switch (type) {
@@ -12963,7 +12980,7 @@ class _PackageManagerViewState extends State<PackageManagerView> {
             child: Text(
               artifactLabel,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+              style: const TextStyle(fontSize: 12, fontFamily: 'Menlo'),
             ),
           ),
           const SizedBox(width: 8),
@@ -13068,7 +13085,7 @@ class _PackageManagerViewState extends State<PackageManagerView> {
             child: Text(
               name,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+              style: const TextStyle(fontSize: 12, fontFamily: 'Menlo'),
             ),
           ),
           const SizedBox(width: 8),
@@ -13686,7 +13703,7 @@ class _IdentityRegistryViewState extends State<IdentityRegistryView> {
               style: TextStyle(
                 fontSize: 13,
                 fontFamily: id == _identityTitle(row, _section)
-                    ? 'monospace'
+                    ? 'Menlo'
                     : null,
               ),
             ),
@@ -13924,11 +13941,11 @@ class _IdentityRegistryViewState extends State<IdentityRegistryView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(response),
               maxLines: 6,
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.3,
               ),
@@ -14086,10 +14103,10 @@ class _IdentityRegistryViewState extends State<IdentityRegistryView> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white10),
             ),
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(_redacted(value)),
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.35,
               ),
@@ -14686,7 +14703,7 @@ class _AIChatViewState extends State<AIChatView> {
               border: OutlineInputBorder(),
               isDense: true,
             ),
-            style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+            style: const TextStyle(fontSize: 12, fontFamily: 'Menlo'),
           ),
           if (needsUser)
             Padding(
@@ -14834,12 +14851,12 @@ class _AIChatViewState extends State<AIChatView> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                      child: SelectableText(
+                      child: CodeText(
                         const JsonEncoder.withIndent(
                           '  ',
                         ).convert(turn.toolCalls),
                         style: const TextStyle(
-                          fontFamily: 'monospace',
+                          fontFamily: 'Menlo',
                           fontSize: 11,
                           color: Colors.white70,
                         ),
@@ -15025,9 +15042,9 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
         content: SizedBox(
           width: 560,
           child: SingleChildScrollView(
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(record),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              style: const TextStyle(fontFamily: 'Menlo', fontSize: 12),
             ),
           ),
         ),
@@ -15479,9 +15496,9 @@ class _OpsEventsViewState extends State<OpsEventsView> {
         content: SizedBox(
           width: 560,
           child: SingleChildScrollView(
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(event),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              style: const TextStyle(fontFamily: 'Menlo', fontSize: 12),
             ),
           ),
         ),
@@ -15644,7 +15661,7 @@ class _OpsEventsViewState extends State<OpsEventsView> {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 12,
-                                        fontFamily: 'monospace',
+                                        fontFamily: 'Menlo',
                                         color: color,
                                       ),
                                     ),
@@ -15680,7 +15697,7 @@ class _OpsEventsViewState extends State<OpsEventsView> {
                                         : when,
                                     style: const TextStyle(
                                       fontSize: 10,
-                                      fontFamily: 'monospace',
+                                      fontFamily: 'Menlo',
                                       color: Colors.white30,
                                     ),
                                   ),
@@ -15986,7 +16003,7 @@ class _ChangesViewState extends State<ChangesView> {
           contentPadding: const EdgeInsets.symmetric(vertical: 9),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
         ),
-        style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+        style: const TextStyle(fontSize: 12, fontFamily: 'Menlo'),
       ),
     );
   }
@@ -16243,10 +16260,10 @@ class _ChangesViewState extends State<ChangesView> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white10),
             ),
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(value),
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.35,
               ),
@@ -16651,7 +16668,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                         labelText: 'Object ID',
                         border: OutlineInputBorder(),
                       ),
-                      style: const TextStyle(fontFamily: 'monospace'),
+                      style: const TextStyle(fontFamily: 'Menlo'),
                     ),
                     const SizedBox(height: 10),
                     TextField(
@@ -16661,7 +16678,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                         hintText: 'assets/report.txt',
                         border: OutlineInputBorder(),
                       ),
-                      style: const TextStyle(fontFamily: 'monospace'),
+                      style: const TextStyle(fontFamily: 'Menlo'),
                     ),
                     const SizedBox(height: 10),
                     SizedBox(
@@ -16676,7 +16693,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                           border: OutlineInputBorder(),
                         ),
                         style: const TextStyle(
-                          fontFamily: 'monospace',
+                          fontFamily: 'Menlo',
                           fontSize: 12,
                         ),
                       ),
@@ -16967,7 +16984,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+            style: const TextStyle(fontSize: 12, fontFamily: 'Menlo'),
           ),
         ),
         FilledButton.icon(
@@ -17046,7 +17063,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontSize: 13,
-                                    fontFamily: 'monospace',
+                                    fontFamily: 'Menlo',
                                   ),
                                 ),
                               ),
@@ -17067,7 +17084,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.white54,
-                              fontFamily: 'monospace',
+                              fontFamily: 'Menlo',
                             ),
                           ),
                         ),
@@ -17182,7 +17199,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                     child: SelectableText(
                       _contentText(_fileResponse),
                       style: const TextStyle(
-                        fontFamily: 'monospace',
+                        fontFamily: 'Menlo',
                         fontSize: 11,
                         height: 1.35,
                       ),
@@ -17304,10 +17321,10 @@ class _FileManagerViewState extends State<FileManagerView> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white10),
             ),
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(value),
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.35,
               ),
@@ -18327,7 +18344,7 @@ class AICreateView extends StatefulWidget {
 class _AICreateViewState extends State<AICreateView> {
   final _descController = TextEditingController();
   final _nameController = TextEditingController();
-  final _codeController = TextEditingController(
+  final _codeController = CodeEditingController(
     text: 'def GET(request):\n    return {"hello": "world"}\n',
   );
   String _objectType = 'view';
@@ -18628,7 +18645,7 @@ class _AICreateViewState extends State<AICreateView> {
                             'view_deals_pipeline',
                             style: TextStyle(
                               fontSize: 12,
-                              fontFamily: 'monospace',
+                              fontFamily: 'Menlo',
                               color: Colors.white38,
                             ),
                           ),
@@ -18648,9 +18665,9 @@ class _AICreateViewState extends State<AICreateView> {
                           contentPadding: EdgeInsets.all(8),
                         ),
                         style: TextStyle(
-                          fontFamily: 'monospace',
+                          fontFamily: 'Menlo',
                           fontSize: 12,
-                          color: Colors.green[300],
+                          color: Colors.white,
                         ),
                       ),
                     ),
@@ -18798,7 +18815,7 @@ class _PermissionsViewState extends State<PermissionsView> {
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.white38,
-                  fontFamily: 'monospace',
+                  fontFamily: 'Menlo',
                 ),
               ),
               const Spacer(),
@@ -18921,6 +18938,10 @@ class _PermissionsViewState extends State<PermissionsView> {
               },
             ),
             const SizedBox(height: 16),
+            if (policyRules(policy) case final rules when rules.isNotEmpty) ...[
+              PolicyRulesCard(rules: rules),
+              const SizedBox(height: 16),
+            ],
             if (blockers.isNotEmpty)
               _messageList(
                 context,
@@ -19013,7 +19034,7 @@ class _PermissionsViewState extends State<PermissionsView> {
               child: SingleChildScrollView(
                 child: SelectableText(
                   raw.isEmpty ? '(empty file)' : raw,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                  style: const TextStyle(fontFamily: 'Menlo', fontSize: 11),
                 ),
               ),
             ),
@@ -19292,10 +19313,10 @@ class _PermissionsViewState extends State<PermissionsView> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white10),
             ),
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(value),
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.35,
               ),
@@ -19454,6 +19475,13 @@ class _PermissionsViewState extends State<PermissionsView> {
           _listLength(source['deny']),
         ]),
       ),
+      // DRON 0.3: fences every row must be inside. Older servers don't send
+      // these; the row is hidden then.
+      _entry(
+        'require_rules',
+        _firstValue([source['require_rules'], source['require_count']]),
+      ),
+      _entry('combining', source['combining']),
       _entry(
         'principals',
         _firstValue([source['principals'], source['principal_count']]),
@@ -19466,7 +19494,10 @@ class _PermissionsViewState extends State<PermissionsView> {
         'collections',
         _firstValue([source['collections'], source['collection_count']]),
       ),
-    ];
+    ].where((e) {
+      const optional = {'require_rules', 'combining'};
+      return !optional.contains(e.key) || e.value != 'not reported';
+    }).toList();
   }
 
   List<MapEntry<String, dynamic>> _readinessRows(Map<String, dynamic> status) {
@@ -19731,7 +19762,7 @@ class APIExplorerView extends StatefulWidget {
 class _APIExplorerViewState extends State<APIExplorerView> {
   String _selectedEndpoint = 'GET /health';
   final _urlController = TextEditingController();
-  final _bodyController = TextEditingController();
+  final _bodyController = CodeEditingController(language: CodeLanguage.json);
   String? _response;
   bool _loading = false;
 
@@ -20098,14 +20129,14 @@ class _APIExplorerViewState extends State<APIExplorerView> {
                                         fontSize: 11,
                                         color: methodColor,
                                         fontWeight: FontWeight.bold,
-                                        fontFamily: 'monospace',
+                                        fontFamily: 'Menlo',
                                       ),
                                     ),
                                     TextSpan(
                                       text: ep.substring(method.length + 1),
                                       style: TextStyle(
                                         fontSize: 11,
-                                        fontFamily: 'monospace',
+                                        fontFamily: 'Menlo',
                                         color: Colors.white54,
                                       ),
                                     ),
@@ -20171,7 +20202,7 @@ class _APIExplorerViewState extends State<APIExplorerView> {
                             vertical: 8,
                           ),
                         ),
-                        style: TextStyle(fontSize: 13, fontFamily: 'monospace'),
+                        style: TextStyle(fontSize: 13, fontFamily: 'Menlo'),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -20207,10 +20238,7 @@ class _APIExplorerViewState extends State<APIExplorerView> {
                         border: OutlineInputBorder(),
                         contentPadding: EdgeInsets.all(10),
                       ),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                      ),
+                      style: const TextStyle(fontSize: 12, fontFamily: 'Menlo'),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -20265,7 +20293,7 @@ class _APIExplorerViewState extends State<APIExplorerView> {
                     child: SelectableText(
                       _response ?? '// Click Send to make a request',
                       style: TextStyle(
-                        fontFamily: 'monospace',
+                        fontFamily: 'Menlo',
                         fontSize: 12,
                         color: _response != null
                             ? Colors.white70
@@ -20660,7 +20688,7 @@ class _BackupViewState extends State<BackupView> {
                 Text(
                   id,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                  style: const TextStyle(fontSize: 12, fontFamily: 'Menlo'),
                 ),
                 Text(
                   [
@@ -20790,10 +20818,10 @@ class _BackupViewState extends State<BackupView> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.white10),
             ),
-            child: SelectableText(
+            child: CodeText(
               const JsonEncoder.withIndent('  ').convert(value),
               style: const TextStyle(
-                fontFamily: 'monospace',
+                fontFamily: 'Menlo',
                 fontSize: 11,
                 height: 1.35,
               ),
@@ -20896,7 +20924,8 @@ class SQLQueryView extends StatelessWidget {
                 child: TextField(
                   maxLines: null,
                   expands: true,
-                  controller: TextEditingController(
+                  controller: CodeEditingController(
+                    language: CodeLanguage.sql,
                     text:
                         'SELECT c.first_name, c.last_name, c.email,\n'
                         '       COUNT(i.id) as invoice_count,\n'
@@ -20915,9 +20944,9 @@ class SQLQueryView extends StatelessWidget {
                     contentPadding: const EdgeInsets.all(12),
                   ),
                   style: TextStyle(
-                    fontFamily: 'monospace',
+                    fontFamily: 'Menlo',
                     fontSize: 13,
-                    color: Colors.green[300],
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -20966,7 +20995,7 @@ class SQLQueryView extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                   color: Colors.white54,
                 ),
-                dataTextStyle: TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                dataTextStyle: TextStyle(fontSize: 12, fontFamily: 'Menlo'),
                 columns: const [
                   DataColumn(label: Text('first_name')),
                   DataColumn(label: Text('last_name')),
@@ -21276,7 +21305,7 @@ class DiagramView extends StatelessWidget {
                         f,
                         style: TextStyle(
                           fontSize: 11,
-                          fontFamily: 'monospace',
+                          fontFamily: 'Menlo',
                           color: isRelation
                               ? Colors.blue[200]
                               : (isComputed

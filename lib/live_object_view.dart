@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'code_highlight.dart';
 import 'live_object.dart';
 
 class LiveObjectView extends StatefulWidget {
@@ -65,7 +66,10 @@ class _LiveObjectViewState extends State<LiveObjectView>
   bool _polling = false;
 
   String _method = 'GET';
-  final _payload = TextEditingController(text: '{}');
+  final _payload = CodeEditingController(
+    text: '{}',
+    language: CodeLanguage.json,
+  );
 
   /// Form values for the inputs read from the method's source, by name.
   final Map<String, String> _formValues = {};
@@ -409,10 +413,7 @@ class _LiveObjectViewState extends State<LiveObjectView>
                   value: m,
                   child: Text(
                     m,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                    ),
+                    style: const TextStyle(fontFamily: 'Menlo', fontSize: 12),
                   ),
                 ),
             ],
@@ -443,7 +444,7 @@ class _LiveObjectViewState extends State<LiveObjectView>
             child: TextField(
               key: const Key('live-object-payload'),
               controller: _payload,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              style: const TextStyle(fontFamily: 'Menlo', fontSize: 12),
               decoration: const InputDecoration(
                 isDense: true,
                 labelText: 'Input (JSON)',
@@ -603,11 +604,22 @@ class _LiveObjectViewState extends State<LiveObjectView>
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: SelectableText(
-              ok ? '${run['ran'] ?? _method} returned $text' : text,
+            child: SelectableText.rich(
+              TextSpan(
+                style: const TextStyle(fontFamily: 'Menlo', fontSize: 12),
+                children: [
+                  if (ok)
+                    TextSpan(
+                      text: '${run['ran'] ?? _method} returned ',
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  ok && body is! String
+                      ? highlightSpan(text, CodeLanguage.json)
+                      : TextSpan(text: text),
+                ],
+              ),
               minLines: 1,
               maxLines: 6,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
             ),
           ),
         ],
@@ -668,21 +680,16 @@ class _LiveObjectViewState extends State<LiveObjectView>
     if (source == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final lines = source.split('\n');
-    final width = '${lines.length}'.length;
-    final numbered = [
-      for (var i = 0; i < lines.length; i++)
-        '${'${i + 1}'.padLeft(width)}  ${lines[i]}',
-    ].join('\n');
+    // Long lines scroll sideways rather than wrap under the line numbers.
     return SingleChildScrollView(
       padding: const EdgeInsets.all(12),
-      child: SelectableText(
-        numbered,
-        key: const Key('live-object-source'),
-        style: const TextStyle(
-          fontFamily: 'monospace',
-          fontSize: 12,
-          height: 1.4,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: CodeText(
+          source,
+          key: const Key('live-object-source'),
+          language: CodeLanguage.python,
+          lineNumbers: true,
         ),
       ),
     );
@@ -731,7 +738,7 @@ class _LiveObjectViewState extends State<LiveObjectView>
                   child: Text(
                     k,
                     style: const TextStyle(
-                      fontFamily: 'monospace',
+                      fontFamily: 'Menlo',
                       fontSize: 12,
                       color: Colors.white70,
                     ),
@@ -739,13 +746,12 @@ class _LiveObjectViewState extends State<LiveObjectView>
                 ),
                 Expanded(
                   flex: 3,
-                  child: SelectableText(
+                  child: CodeText(
                     _valueText(state[k]),
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    language: state[k] is String
+                        ? CodeLanguage.plain
+                        : CodeLanguage.json,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -823,7 +829,7 @@ class _LiveObjectViewState extends State<LiveObjectView>
               Text(
                 time,
                 style: const TextStyle(
-                  fontFamily: 'monospace',
+                  fontFamily: 'Menlo',
                   fontSize: 11,
                   color: Colors.white38,
                 ),
@@ -832,7 +838,7 @@ class _LiveObjectViewState extends State<LiveObjectView>
               Text(
                 level,
                 style: TextStyle(
-                  fontFamily: 'monospace',
+                  fontFamily: 'Menlo',
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
                   color: color,
@@ -856,7 +862,7 @@ class _LiveObjectViewState extends State<LiveObjectView>
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontFamily: 'monospace',
+                  fontFamily: 'Menlo',
                   fontSize: 11,
                   color: e['error'] != null && '${e['error']}'.isNotEmpty
                       ? Colors.redAccent
