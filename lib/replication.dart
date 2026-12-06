@@ -61,6 +61,19 @@ const _troubledStates = {
   'local_error',
 };
 
+/// The primary a collection is a read-only copy of on this server (a
+/// follower, or a fenced old primary, that replicates it), or null when
+/// this server takes writes for it. The value is the primary's URL, or ''
+/// when the server doesn't know it.
+String? readOnlyCopyOf(Map<String, dynamic>? rep, String collection) {
+  if (rep == null) return null;
+  final role = rep['role'];
+  if (role != 'follower' && role != 'fenced') return null;
+  final collections = rep['collections'];
+  if (collections is! List || !collections.contains(collection)) return null;
+  return '${rep['primary'] ?? rep['fenced_by'] ?? ''}';
+}
+
 /// One line for the status bar, or null when there is nothing to say (a
 /// primary with replication running normally, or replication off).
 ReplicationNotice? replicationNotice(Map<String, dynamic>? rep) {

@@ -1034,12 +1034,28 @@ class _MainShellState extends State<MainShell> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
+        // A session runs out; a token or key is rotated or revoked. Say
+        // which, so the fix is obvious.
+        final kind = ScrollAPI().credentialKind;
+        final session = kind == CredentialKind.session;
+        final what = switch (kind) {
+          CredentialKind.session => 'sign-in session',
+          CredentialKind.apiKey => 'API key',
+          _ => 'admin token',
+        };
         return AlertDialog(
-          title: const Text('Session expired'),
-          content: const Text(
-            'The server rejected the saved credential (HTTP 401). '
-            'Session tokens expire after their TTL — sign in again to '
-            'continue. Screens will show stale or missing data until then.',
+          key: const Key('auth-rejected'),
+          title: Text(session ? 'Session expired' : 'Credential not accepted'),
+          content: Text(
+            session
+                ? 'The server rejected the saved sign-in (HTTP 401). '
+                      'Sessions expire after their TTL; sign in again to '
+                      'continue. Screens will show stale or missing data '
+                      'until then.'
+                : 'The server no longer accepts this connection\'s $what '
+                      '(HTTP 401). It was probably rotated or revoked. '
+                      'Update the connection with the current one. Screens '
+                      'will show stale or missing data until then.',
           ),
           actions: [
             TextButton(
@@ -1059,7 +1075,7 @@ class _MainShellState extends State<MainShell> {
                 );
               },
               icon: const Icon(Icons.login, size: 16),
-              label: const Text('Sign In Again'),
+              label: Text(session ? 'Sign In Again' : 'Update Connection'),
             ),
           ],
         );
@@ -2036,7 +2052,11 @@ class _StatusBar extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                authDead ? 'Session expired — sign in again' : 'Connected',
+                !authDead
+                    ? 'Connected'
+                    : api.credentialKind == CredentialKind.session
+                    ? 'Session expired — sign in again'
+                    : 'Credential not accepted — update the connection',
                 style: TextStyle(
                   fontSize: 11,
                   color: authDead ? Colors.amber : Colors.white54,
@@ -9335,7 +9355,12 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
                 ),
               ),
               const SizedBox(width: 10),
-              if (_selectedHasRecords)
+              if (_selectedHasRecords && _copyOf != null)
+                Tooltip(
+                  message: _copyOfText,
+                  child: _chip('READ-ONLY COPY', Colors.lightBlue),
+                )
+              else if (_selectedHasRecords)
                 _chip('RECORD WRITES ADMIN', Colors.orange)
               else
                 _chip('OBJECT NAMESPACE', Colors.blue),
@@ -9345,11 +9370,13 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
               ..._tabButton('Activity'),
               const Spacer(),
               Tooltip(
-                message: _selectedHasRecords
+                message: _copyOf != null
+                    ? _copyOfText
+                    : _selectedHasRecords
                     ? 'Create through POST /admin/collections/$collection/records'
                     : 'Object namespaces have no record storage — browse these objects on the Objects screen',
                 child: FilledButton.icon(
-                  onPressed: _writing || !_selectedHasRecords
+                  onPressed: _writing || !_selectedHasRecords || _copyOf != null
                       ? null
                       : _showCreateRecordDialog,
                   icon: _writing
@@ -9766,10 +9793,27 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
     );
   }
 
+  /// The primary this collection is a read-only copy of here (this server
+  /// is a follower that replicates it), or null when it takes writes.
+  String? get _copyOf {
+    final c = _selectedCollection;
+    return c == null ? null : readOnlyCopyOf(ScrollData().replication, c);
+  }
+
+  String get _copyOfText {
+    final primary = _copyOf;
+    return 'This server keeps a read-only copy of this collection, '
+        'replicated from ${primary == null || primary.isEmpty ? 'its primary' : primary}. '
+        'Writes go to the primary; this server refuses them (409).';
+  }
+
   Widget _recordDetail(BuildContext context) {
     final record = _selectedRecord;
     final canWrite =
-        !_writing && record != null && _recordId(record).isNotEmpty;
+        !_writing &&
+        record != null &&
+        _recordId(record).isNotEmpty &&
+        _copyOf == null;
     return _framed(
       context,
       title: 'Record Detail',

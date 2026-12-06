@@ -337,7 +337,7 @@ void main() {
       report.values.expand((l) => l).where((l) => l.startsWith('EXCEPTION')),
       isEmpty,
     );
-    expect(find.text('Session expired'), findsNothing);
+    expect(find.byKey(const Key('auth-rejected')), findsNothing);
     expect(ScrollAPI().adminLocked.value, isFalse);
     for (final r in mine) {
       await ScrollAPI().deleteAdminCollectionRecord('notes', '${r['id']}');

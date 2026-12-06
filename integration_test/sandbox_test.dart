@@ -96,7 +96,7 @@ void main() {
     await connectVia(tester, 'Sandbox key', _apiKey);
 
     expect(ScrollAPI().credentialKind, CredentialKind.apiKey);
-    expect(find.text('Session expired'), findsNothing);
+    expect(find.byKey(const Key('auth-rejected')), findsNothing);
     expect(
       find.text(
         'Admin status is unavailable; showing the public health summary.',
@@ -112,7 +112,7 @@ void main() {
     await openAdmin(tester, 'Collections');
     expect(find.text("Locked: can't list collections"), findsOneWidget);
     await pumpFor(tester, const Duration(seconds: 2));
-    expect(find.text('Session expired'), findsNothing);
+    expect(find.byKey(const Key('auth-rejected')), findsNothing);
   });
 
   testWidgets('API key (real server): create, edit and delete a note from '
@@ -187,7 +187,7 @@ void main() {
       isEmpty,
       reason: 'the delete reached the server',
     );
-    expect(find.text('Session expired'), findsNothing);
+    expect(find.byKey(const Key('auth-rejected')), findsNothing);
   });
 
   testWidgets('admin token (real server): admin screens unlocked', (
@@ -197,7 +197,7 @@ void main() {
     await connectVia(tester, 'Sandbox admin', _adminToken);
 
     expect(ScrollAPI().credentialKind, CredentialKind.adminToken);
-    expect(find.text('Session expired'), findsNothing);
+    expect(find.byKey(const Key('auth-rejected')), findsNothing);
     expect(
       find.text(
         'Admin status is unavailable; showing the public health summary.',
@@ -219,7 +219,7 @@ void main() {
 
     expect(ScrollAPI().credentialKind, CredentialKind.session);
     expect(
-      find.text('Session expired'),
+      find.byKey(const Key('auth-rejected')),
       findsNothing,
       reason: 'admin routes 401 a live session; the probe must say "alive"',
     );
@@ -231,7 +231,7 @@ void main() {
     await tester.tap(find.text('AI Usage'));
     await pumpUntilFound(
       tester,
-      find.text('Session expired'),
+      find.byKey(const Key('auth-rejected')),
       timeout: const Duration(seconds: 25),
       reason: 'expired session must be detected via 403 + /identity/session',
     );
@@ -311,7 +311,7 @@ void main() {
       isEmpty,
       reason: 'the delete reached the server',
     );
-    expect(find.text('Session expired'), findsNothing);
+    expect(find.byKey(const Key('auth-rejected')), findsNothing);
   });
 
   testWidgets('Backup GUI: "Backup Now" creates a backup on the real server', (

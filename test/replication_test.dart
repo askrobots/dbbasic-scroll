@@ -332,4 +332,20 @@ void main() {
     expect(notice?.level, ReplicationLevel.info);
     expect(notice?.text, contains('Read-only copy of'));
   });
+
+  test('a replicated collection on a follower is a read-only copy', () {
+    const rep = {
+      'role': 'follower',
+      'primary': 'http://primary:8001',
+      'collections': ['orders'],
+    };
+    expect(readOnlyCopyOf(rep, 'orders'), 'http://primary:8001');
+    expect(readOnlyCopyOf(rep, 'notes'), isNull, reason: 'not replicated');
+    expect(
+      readOnlyCopyOf({...rep, 'role': 'primary'}, 'orders'),
+      isNull,
+      reason: 'the primary takes writes',
+    );
+    expect(readOnlyCopyOf(null, 'orders'), isNull);
+  });
 }

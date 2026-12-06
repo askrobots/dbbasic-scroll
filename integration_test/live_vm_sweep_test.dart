@@ -99,8 +99,12 @@ void main() {
     var profile = profiles
         .where((p) => p.objectServerUrl == wanted)
         .firstOrNull;
-    // No saved connection yet: SCROLL_LIVE_TOKEN makes one (activateProfile
-    // below saves it, as the Connect screen would).
+    // SCROLL_LIVE_TOKEN wins over a saved connection's token (which may
+    // have been rotated since), and makes one when none is saved
+    // (activateProfile below saves it, as the Connect screen would).
+    if (profile != null && _token.isNotEmpty && profile.token != _token) {
+      profile = profile.copyWith(token: _token);
+    }
     if (profile == null && _token.isNotEmpty) {
       profile = ServerProfile(
         id: ServerProfile.idForUrl(wanted),
@@ -198,7 +202,7 @@ void main() {
       isEmpty,
     );
     expect(
-      find.text('Session expired'),
+      find.byKey(const Key('auth-rejected')),
       findsNothing,
       reason: 'a valid credential must never be told to sign in again',
     );
