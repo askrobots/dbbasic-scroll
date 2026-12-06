@@ -26,11 +26,13 @@ fi
 # "sweep": every screen, password-signed-in (sandbox started with SESSION_ADMIN=1).
 # "genui": the server's generative UI (apps launcher, views, blocks) natively.
 # "versions": object version history (sandbox started with SOURCE_WRITES=1).
-if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${1:-}" == "versions" ]]; then
+# "live": the live object screen (sandbox started with SOURCE_WRITES=1).
+if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${1:-}" == "versions" || "${1:-}" == "live" ]]; then
   file=integration_test/sandbox_test.dart
   [[ $1 == sweep ]] && file=integration_test/sandbox_sweep_test.dart
   [[ $1 == genui ]] && file=integration_test/generative_ui_test.dart
   [[ $1 == versions ]] && file=integration_test/object_versions_test.dart
+  [[ $1 == live ]] && file=integration_test/live_object_test.dart
   shift
   SB=build/desk-sandbox
   [[ -s $SB/admin_token ]] || { echo "start it first: tool/desk_sandbox.sh start" >&2; exit 2; }

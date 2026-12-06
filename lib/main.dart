@@ -15,6 +15,7 @@ import 'view_renderer.dart';
 import 'query_view.dart';
 import 'realtime.dart';
 import 'daemon_format.dart';
+import 'live_object_view.dart';
 import 'ops_groups.dart';
 import 'replication.dart';
 import 'replication_view.dart';
@@ -7079,7 +7080,8 @@ class ObjectWorkspace extends StatefulWidget {
 class _ObjectWorkspaceState extends State<ObjectWorkspace> {
   String? _selectedObject;
   String _objectQuery = '';
-  String _tab = 'Overview';
+  String _tab = 'Live';
+  int _sourceRevision = 0;
   Map<String, List<Map<String, dynamic>>> _objects = {};
   bool _loading = true;
   String? _loadError;
@@ -7206,7 +7208,8 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
     setState(() {
       _selectedObject = id;
       _selectedObjectInfo = _objectInfo(id);
-      _tab = 'Overview';
+      // Opens on the live screen: source, state and logs side by side.
+      _tab = 'Live';
       _metadataData = null;
       _sourceCode = null;
       _sourceSaveResponse = null;
@@ -7307,6 +7310,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
     final saveSucceeded = result != null;
     setState(() {
       _sourceSaving = false;
+      _sourceRevision++;
       _sourceCode =
           refreshedSource ?? (saveSucceeded ? updatedSource : _sourceCode);
       _metadataData = refreshedMetadata ?? _metadataData;
@@ -7580,6 +7584,7 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
                 ),
               ],
               const SizedBox(width: 16),
+              ..._tabBtn('Live', _selectTab),
               ..._tabBtn('Overview', _selectTab),
               ..._tabBtn('Source', _selectTab),
               ..._tabBtn('Activity', _selectTab),
@@ -7665,6 +7670,16 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
   }
 
   Widget _buildTabContent() {
+    if (_tab == 'Live' && _selectedObject != null) {
+      return LiveObjectView(
+        key: const Key('live-object-view'),
+        objectId: _selectedObject!,
+        sourceRevision: _sourceRevision,
+        onEditSource: ScrollData().sourceWritesEnabled
+            ? _showSourceEditDialog
+            : null,
+      );
+    }
     if (_tabLoading) {
       return const Center(child: CircularProgressIndicator());
     }
