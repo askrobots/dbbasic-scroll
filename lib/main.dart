@@ -15,6 +15,7 @@ import 'view_renderer.dart';
 import 'query_view.dart';
 import 'realtime.dart';
 import 'daemon_format.dart';
+import 'ops_groups.dart';
 import 'replication.dart';
 import 'replication_view.dart';
 import 'schema_form.dart';
@@ -1241,65 +1242,81 @@ class _MainShellState extends State<MainShell> {
         children: [
           const SizedBox(height: 4),
           Expanded(
-            child: ListView(
-              key: const Key('admin-nav-rail'),
-              padding: EdgeInsets.zero,
-              children: List.generate(_adminNavItems.length, (i) {
-                final item = _adminNavItems[i];
-                final selected = _adminNav == i;
-                return InkWell(
-                  onTap: () => _selectAdminNav(i),
-                  child: Container(
-                    width: 76,
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? Theme.of(
-                              context,
-                            ).colorScheme.primaryContainer.withOpacity(0.3)
-                          : null,
-                      border: selected
-                          ? Border(
-                              left: BorderSide(
-                                color: Theme.of(context).colorScheme.primary,
-                                width: 3,
-                              ),
-                            )
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          item.icon,
-                          size: 18,
+            // Tighter items when all of them wouldn't fit at full size, so
+            // the whole menu stays visible on a laptop-height window.
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact =
+                    constraints.maxHeight < _adminNavItems.length * 45;
+                return ListView(
+                  key: const Key('admin-nav-rail'),
+                  padding: EdgeInsets.zero,
+                  children: List.generate(_adminNavItems.length, (i) {
+                    final item = _adminNavItems[i];
+                    final selected = _adminNav == i;
+                    return InkWell(
+                      onTap: () => _selectAdminNav(i),
+                      child: Container(
+                        width: 76,
+                        padding: EdgeInsets.symmetric(
+                          vertical: compact ? 3 : 6,
+                        ),
+                        decoration: BoxDecoration(
                           color: selected
-                              ? Theme.of(context).colorScheme.primary
-                              : (item.mockup ? kMockupColor : Colors.white38),
+                              ? Theme.of(
+                                  context,
+                                ).colorScheme.primaryContainer.withOpacity(0.3)
+                              : null,
+                          border: selected
+                              ? Border(
+                                  left: BorderSide(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                    width: 3,
+                                  ),
+                                )
+                              : null,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.label,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: selected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: selected
-                                ? Theme.of(context).colorScheme.primary
-                                : (item.mockup ? kMockupColor : Colors.white54),
-                            fontStyle: item.mockup
-                                ? FontStyle.italic
-                                : FontStyle.normal,
-                          ),
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              item.icon,
+                              size: compact ? 16 : 18,
+                              color: selected
+                                  ? Theme.of(context).colorScheme.primary
+                                  : (item.mockup
+                                        ? kMockupColor
+                                        : Colors.white38),
+                            ),
+                            SizedBox(height: compact ? 1 : 2),
+                            Text(
+                              item.label,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: selected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: selected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : (item.mockup
+                                          ? kMockupColor
+                                          : Colors.white54),
+                                fontStyle: item.mockup
+                                    ? FontStyle.italic
+                                    : FontStyle.normal,
+                              ),
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  }),
                 );
-              }),
+              },
             ),
           ),
           const Divider(indent: 12, endIndent: 12, height: 1),
@@ -9662,31 +9679,37 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
       title: 'Record Detail',
       icon: Icons.article_outlined,
       color: Colors.blue,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Tooltip(
-            message:
-                'Update through PUT /admin/collections/{collection}/records/{record_id}',
-            child: OutlinedButton.icon(
-              onPressed: canWrite ? _showEditRecordDialog : null,
-              icon: const Icon(Icons.edit, size: 14),
-              label: const Text('Edit'),
+      // No buttons until a record is picked: a disabled red Delete still
+      // looks live.
+      trailing: record == null
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Tooltip(
+                  message:
+                      'Update through PUT /admin/collections/{collection}/records/{record_id}',
+                  child: OutlinedButton.icon(
+                    onPressed: canWrite ? _showEditRecordDialog : null,
+                    icon: const Icon(Icons.edit, size: 14),
+                    label: const Text('Edit'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Tooltip(
+                  message:
+                      'Delete through DELETE /admin/collections/{collection}/records/{record_id}',
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                    ),
+                    onPressed: canWrite ? _confirmDeleteRecord : null,
+                    icon: const Icon(Icons.delete_outline, size: 14),
+                    label: const Text('Delete'),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(width: 8),
-          Tooltip(
-            message:
-                'Delete through DELETE /admin/collections/{collection}/records/{record_id}',
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-              onPressed: canWrite ? _confirmDeleteRecord : null,
-              icon: const Icon(Icons.delete_outline, size: 14),
-              label: const Text('Delete'),
-            ),
-          ),
-        ],
-      ),
       child: _recordLoading
           ? const Center(child: CircularProgressIndicator())
           : record == null
@@ -15570,64 +15593,84 @@ class _OpsEventsViewState extends State<OpsEventsView> {
                       style: TextStyle(color: Colors.white38),
                     ),
                   )
-                : ListView.separated(
-                    itemCount: _events.length,
-                    separatorBuilder: (_, __) =>
-                        const Divider(height: 1, color: Colors.white10),
-                    itemBuilder: (context, index) {
-                      final event = _events[index];
-                      final color = _eventColor(event);
-                      final when =
-                          (event['at'] ??
-                                  event['timestamp'] ??
-                                  event['created_at'] ??
-                                  '')
-                              .toString();
-                      return InkWell(
-                        onTap: () => _showEvent(event),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 8,
-                            horizontal: 6,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.circle, size: 8, color: color),
-                              const SizedBox(width: 10),
-                              SizedBox(
-                                width: 260,
-                                child: Text(
-                                  _eventTitle(event),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontFamily: 'monospace',
-                                    color: color,
+                : Builder(
+                    builder: (context) {
+                      // The same error repeated (only correlation id and
+                      // time differ) shows once, with how many times.
+                      final groups = groupOpsEvents(_events);
+                      return ListView.separated(
+                        itemCount: groups.length,
+                        separatorBuilder: (_, __) =>
+                            const Divider(height: 1, color: Colors.white10),
+                        itemBuilder: (context, index) {
+                          final group = groups[index];
+                          final event = group.newest;
+                          final color = _eventColor(event);
+                          final when = (opsEventTime(event) ?? '').toString();
+                          final first = (group.oldestAt ?? '').toString();
+                          return InkWell(
+                            onTap: () => _showEvent(event),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                                horizontal: 6,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.circle, size: 8, color: color),
+                                  const SizedBox(width: 10),
+                                  SizedBox(
+                                    width: 260,
+                                    child: Text(
+                                      _eventTitle(event),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontFamily: 'monospace',
+                                        color: color,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _eventDetail(event),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.white54,
+                                  const SizedBox(width: 10),
+                                  if (group.count > 1) ...[
+                                    Tooltip(
+                                      message:
+                                          '${group.count} times, first at '
+                                          '${first.length > 19 ? first.substring(0, 19) : first}',
+                                      child: _opsChip('×${group.count}', color),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  Expanded(
+                                    child: Text(
+                                      group.count > 1
+                                          ? _eventDetail(
+                                              Map.of(event)
+                                                ..remove('correlation_id'),
+                                            )
+                                          : _eventDetail(event),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.white54,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  Text(
+                                    when.length > 19
+                                        ? when.substring(0, 19)
+                                        : when,
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontFamily: 'monospace',
+                                      color: Colors.white30,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Text(
-                                when.length > 19 ? when.substring(0, 19) : when,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontFamily: 'monospace',
-                                  color: Colors.white30,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                            ),
+                          );
+                        },
                       );
                     },
                   ),
@@ -19147,7 +19190,7 @@ class _PermissionsViewState extends State<PermissionsView> {
               textAlign: TextAlign.right,
               style: TextStyle(
                 fontSize: 12,
-                color: _valueColor(value),
+                color: _valueColor(value, label),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -19622,21 +19665,25 @@ class _PermissionsViewState extends State<PermissionsView> {
         .join(' ');
   }
 
-  Color _valueColor(dynamic value) {
-    if (value is bool) return value ? Colors.green : Colors.orange;
+  /// Orange only where the value needs attention. A plain yes/no is a
+  /// setting, not a problem ("Audit Enabled: no" is fine), so it stays
+  /// neutral unless the row says something is blocked or can't be done.
+  Color _valueColor(dynamic value, [String label = '']) {
+    final key = label.toLowerCase();
+    if (value is bool) {
+      if (key.contains('blocked')) {
+        return value ? Colors.orange : Colors.white70;
+      }
+      if (key.startsWith('can_') || key.startsWith('can ')) {
+        return value ? Colors.green : Colors.orange;
+      }
+      return Colors.white70;
+    }
     final normalized = value?.toString().toLowerCase() ?? '';
-    if (normalized == 'yes' ||
-        normalized == 'true' ||
-        normalized == 'ok' ||
-        normalized == 'ready' ||
-        normalized == 'enabled' ||
-        normalized == 'active') {
+    if (normalized == 'ok' || normalized == 'ready' || normalized == 'active') {
       return Colors.green;
     }
-    if (normalized == 'no' ||
-        normalized == 'false' ||
-        normalized == 'blocked' ||
-        normalized == 'disabled' ||
+    if (normalized == 'blocked' ||
         normalized == 'missing' ||
         normalized == 'not reported') {
       return Colors.orange;

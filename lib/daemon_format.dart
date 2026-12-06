@@ -18,7 +18,7 @@ String? epochText(Object? value) {
 
 /// "every 5 s · next 2026-12-06 12:45:26", "cron 55 6 * * *", or null when
 /// the row has no schedule fields.
-String? scheduleText(Map<String, dynamic> row) {
+String? scheduleText(Map<String, dynamic> row, {DateTime? now}) {
   final type = row['type'];
   final schedule = row['schedule'];
   final interval = row['interval_seconds'];
@@ -30,9 +30,22 @@ String? scheduleText(Map<String, dynamic> row) {
   } else if (schedule is String && schedule.isNotEmpty) {
     parts.add('$type $schedule'.trim());
   }
-  final next = epochText(row['next_run'] ?? row['next_run_at']);
-  if (next != null) parts.add('next $next');
+  // For a task that runs every few seconds the next run is noise.
+  if (!(interval is num && interval < 60)) {
+    final next = epochText(row['next_run'] ?? row['next_run_at']);
+    if (next != null) parts.add('next ${_shortWhen(next, now)}');
+  }
   return parts.isEmpty ? null : parts.join(' · ');
+}
+
+/// "12:45" for a time today, the full date otherwise.
+String _shortWhen(String full, DateTime? now) {
+  final t = now ?? DateTime.now();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final today = '${t.year}-${two(t.month)}-${two(t.day)} ';
+  return full.startsWith(today)
+      ? full.substring(today.length, today.length + 5)
+      : full.substring(0, 16);
 }
 
 String _duration(num seconds) {

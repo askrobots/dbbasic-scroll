@@ -30,7 +30,18 @@ void main() {
   });
 
   test('schedule text', () {
-    expect(scheduleText(interval), startsWith('every 5 s · next 2026-12-0'));
+    // Every few seconds: no next-run time.
+    expect(scheduleText(interval), 'every 5 s');
+    final hourly = {'interval_seconds': 3600, 'next_run': 1796582726};
+    final nextLocal = DateTime.fromMillisecondsSinceEpoch(1796582726000);
+    final hhmm =
+        '${nextLocal.hour.toString().padLeft(2, '0')}:'
+        '${nextLocal.minute.toString().padLeft(2, '0')}';
+    expect(scheduleText(hourly, now: nextLocal), 'every 60 min · next $hhmm');
+    expect(
+      scheduleText(hourly, now: nextLocal.add(const Duration(days: 2))),
+      matches(RegExp(r'^every 60 min · next 2026-12-0\d \d\d:\d\d$')),
+    );
     expect(scheduleText(brokenCron), 'cron 55 6 * * *');
     expect(scheduleText({'interval_seconds': 3600}), 'every 60 min');
     expect(scheduleText({'id': 'x'}), isNull);
