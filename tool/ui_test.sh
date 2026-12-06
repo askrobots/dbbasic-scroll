@@ -28,13 +28,15 @@ fi
 # "versions": object version history (sandbox started with SOURCE_WRITES=1).
 # "live": the live object screen (sandbox started with SOURCE_WRITES=1).
 # "map": the package map (sandbox started with SOURCE_WRITES=1).
-if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${1:-}" == "versions" || "${1:-}" == "live" || "${1:-}" == "map" ]]; then
+# "rules": Permissions rules, with a require rule (sandbox 39fe774+).
+if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${1:-}" == "versions" || "${1:-}" == "live" || "${1:-}" == "map" || "${1:-}" == "rules" ]]; then
   file=integration_test/sandbox_test.dart
   [[ $1 == sweep ]] && file=integration_test/sandbox_sweep_test.dart
   [[ $1 == genui ]] && file=integration_test/generative_ui_test.dart
   [[ $1 == versions ]] && file=integration_test/object_versions_test.dart
   [[ $1 == live ]] && file=integration_test/live_object_test.dart
   [[ $1 == map ]] && file=integration_test/package_map_test.dart
+  [[ $1 == rules ]] && file=integration_test/policy_rules_test.dart
   shift
   SB=build/desk-sandbox
   [[ -s $SB/admin_token ]] || { echo "start it first: tool/desk_sandbox.sh start" >&2; exit 2; }
