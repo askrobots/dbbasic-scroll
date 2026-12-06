@@ -29,7 +29,8 @@ fi
 # "live": the live object screen (sandbox started with SOURCE_WRITES=1).
 # "map": the package map (sandbox started with SOURCE_WRITES=1).
 # "rules": Permissions rules, with a require rule (sandbox 39fe774+).
-if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${1:-}" == "versions" || "${1:-}" == "live" || "${1:-}" == "map" || "${1:-}" == "rules" ]]; then
+# "api": the API screen sends a request and colours the answer.
+if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${1:-}" == "versions" || "${1:-}" == "live" || "${1:-}" == "map" || "${1:-}" == "rules" || "${1:-}" == "api" ]]; then
   file=integration_test/sandbox_test.dart
   [[ $1 == sweep ]] && file=integration_test/sandbox_sweep_test.dart
   [[ $1 == genui ]] && file=integration_test/generative_ui_test.dart
@@ -37,6 +38,7 @@ if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${
   [[ $1 == live ]] && file=integration_test/live_object_test.dart
   [[ $1 == map ]] && file=integration_test/package_map_test.dart
   [[ $1 == rules ]] && file=integration_test/policy_rules_test.dart
+  [[ $1 == api ]] && file=integration_test/api_response_test.dart
   shift
   SB=build/desk-sandbox
   [[ -s $SB/admin_token ]] || { echo "start it first: tool/desk_sandbox.sh start" >&2; exit 2; }
@@ -44,6 +46,25 @@ if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${
     --dart-define=SANDBOX_API_KEY="$(cat $SB/dan_api_key)" \
     --dart-define=SANDBOX_ADMIN_TOKEN="$(cat $SB/admin_token)" \
     --dart-define=SANDBOX_PASSWORD="$(cat $SB/dan_password)" "$@"
+fi
+# "lab": the scroll-lab boxes (users :8221, broken :8222, older :8223), made-up
+# data that may be written. Credentials file: SCROLL_LAB_CREDENTIALS in .env.
+# Values go in as --dart-defines and are never printed.
+if [[ "${1:-}" == "lab" ]]; then
+  shift
+  creds=$(sed -n 's/^SCROLL_LAB_CREDENTIALS=//p' .env 2>/dev/null | tail -1)
+  creds=${creds/#\~/$HOME}
+  [[ -s "$creds" ]] || { echo "set SCROLL_LAB_CREDENTIALS in .env" >&2; exit 2; }
+  set -a; . "$creds"; set +a
+  file=integration_test/lab_test.dart
+  if [[ "${1:-}" == *.dart ]]; then file="$1"; shift; fi
+  exec flutter test "$file" -d macos \
+    --dart-define=LAB_ANN_TOKEN="${USERS_ANN_TOKEN:-}" \
+    --dart-define=LAB_BOB_TOKEN="${USERS_BOB_TOKEN:-}" \
+    --dart-define=LAB_USERS_ADMIN_TOKEN="${USERS_ADMIN_TOKEN:-}" \
+    --dart-define=LAB_BROKEN_ADMIN_TOKEN="${BROKEN_ADMIN_TOKEN:-}" \
+    --dart-define=LAB_BROKEN_ANN_TOKEN="${BROKEN_ANN_TOKEN:-}" \
+    --dart-define=LAB_OLDER_ADMIN_TOKEN="${OLDER_ADMIN_TOKEN:-}" "$@"
 fi
 # Optional first arg: a specific test file (default: the connect-flow suite).
 target=integration_test/connect_flow_test.dart

@@ -5,6 +5,7 @@
 // /collections/{c}/records route, which all three can read.
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'query_view.dart';
@@ -54,8 +55,36 @@ String titleForCollection(String name) => name
     .map((p) => '${p[0].toUpperCase()}${p.substring(1)}')
     .join(' ');
 
+/// Collections a user opened by name on a server, remembered so Home lists
+/// them next time: the server keeps its collection listing to operators,
+/// so a user's credential can't discover them any other way.
+class KnownCollections {
+  static String _key(String? url) => 'known_collections::${url ?? ''}';
+
+  static Future<List<String>> load(String? url) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_key(url)) ?? const [];
+  }
+
+  static Future<void> add(String? url, String name) async {
+    final prefs = await SharedPreferences.getInstance();
+    final list = prefs.getStringList(_key(url)) ?? <String>[];
+    if (!list.contains(name)) {
+      await prefs.setStringList(_key(url), [...list, name]);
+    }
+  }
+}
+
+/// A collection name as a user may type it: letters, digits, _ and -.
+bool isCollectionName(String name) =>
+    RegExp(r'^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$').hasMatch(name);
+
 class ServerCollectionCatalog {
   static Future<List<CollectionCount>>? _pending;
+
+  /// Whether the last load could list the server's collections (an operator
+  /// credential), or had to guess (a user's).
+  static bool listed = true;
   static String? _forUrl;
 
   /// Cached per server; [refresh] forces a reload.
@@ -71,9 +100,16 @@ class ServerCollectionCatalog {
   static Future<List<CollectionCount>> _load() async {
     final api = ScrollAPI();
     final listed = await api.listAdminCollections();
+    ServerCollectionCatalog.listed = listed.isNotEmpty;
     final names = listed.isEmpty
-        // A user key can't list collections; probe the desk apps instead.
-        ? [...preferredCollections, 'ai_usage', 'task_comments']
+        // A user key can't list collections; probe the desk apps and the
+        // ones this user opened by name before.
+        ? {
+            ...preferredCollections,
+            'ai_usage',
+            'task_comments',
+            ...await KnownCollections.load(api.objectServerUrl),
+          }.toList()
         : [
             for (final c in listed)
               if (c is Map &&
@@ -161,9 +197,13 @@ class ServerCollectionViews extends StatelessWidget {
         };
         final all = counts.where((c) => !asApps.contains(c.name)).toList();
         if (counts.isEmpty) {
-          return const Text(
-            'This credential cannot read any collections on this server.',
-            style: TextStyle(color: Colors.white54),
+          return OpenCollectionByName(
+            onOpen: (name) => _open(context, name),
+            explain:
+                "This server lists its collections only to operators, and "
+                "none of the usual ones (notes, tasks, projects…) are "
+                "readable with this credential. If you know a collection's "
+                "name, open it here; Scroll remembers it for next time.",
           );
         }
         String sub(CollectionCount c) =>
@@ -648,4 +688,105 @@ Future<bool> showServerRecord(
   if (action == 'edit') return editServerRecord(context, collection, record);
   if (action == 'delete') return deleteServerRecord(context, collection, id);
   return false;
+}
+
+/// "Open a collection by name": checks the user can read it, remembers it
+/// for this server, then opens it. For credentials that can't list.
+class OpenCollectionByName extends StatefulWidget {
+  final void Function(String name) onOpen;
+  final String? explain;
+  const OpenCollectionByName({super.key, required this.onOpen, this.explain});
+
+  @override
+  State<OpenCollectionByName> createState() => _OpenCollectionByNameState();
+}
+
+class _OpenCollectionByNameState extends State<OpenCollectionByName> {
+  final _name = TextEditingController();
+  String? _problem;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    final name = _name.text.trim();
+    if (!isCollectionName(name)) {
+      setState(() => _problem = 'A collection name is letters, digits and _.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    final api = ScrollAPI();
+    final res = await api.rawRequest(
+      'GET',
+      '${api.objectServerUrl}collections/${Uri.encodeComponent(name)}/records?limit=1',
+    );
+    if (!mounted) return;
+    final ok = res['status'] == 200;
+    setState(() {
+      _busy = false;
+      _problem = ok ? null : "Can't open $name: ${requestFailure(res)}";
+    });
+    if (!ok) return;
+    await KnownCollections.add(api.objectServerUrl, name);
+    ServerCollectionCatalog.load(refresh: true);
+    widget.onOpen(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      key: const Key('open-collection-by-name'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.explain != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              widget.explain!,
+              style: const TextStyle(color: Colors.white54, fontSize: 12.5),
+            ),
+          ),
+        Row(
+          children: [
+            SizedBox(
+              width: 240,
+              child: TextField(
+                key: const Key('open-collection-name'),
+                controller: _name,
+                style: const TextStyle(fontFamily: 'Menlo', fontSize: 13),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  hintText: 'collection name, e.g. tickets',
+                  border: OutlineInputBorder(),
+                ),
+                onSubmitted: (_) => _go(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonal(
+              key: const Key('open-collection-go'),
+              onPressed: _busy ? null : _go,
+              child: const Text('Open'),
+            ),
+          ],
+        ),
+        if (_problem != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 12),
+            child: Text(
+              _problem!,
+              key: const Key('open-collection-problem'),
+              style: TextStyle(color: Colors.red[300], fontSize: 12),
+            ),
+          ),
+      ],
+    );
+  }
 }

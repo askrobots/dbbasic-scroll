@@ -66,7 +66,7 @@ void main() {
         'status': 400,
         'body': {'error': "Record field 'content' is required"},
       }),
-      "HTTP 400: Record field 'content' is required",
+      "HTTP 400: Record field 'content' is required.",
     );
     expect(
       requestFailure({'error': 'Connection refused'}),

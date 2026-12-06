@@ -17188,7 +17188,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.white10),
                     ),
-                    child: SelectableText(
+                    child: CodeText(
                       _contentText(_fileResponse),
                       style: const TextStyle(
                         fontFamily: 'Menlo',
@@ -19024,9 +19024,12 @@ class _PermissionsViewState extends State<PermissionsView> {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: SingleChildScrollView(
-                child: SelectableText(
+                child: CodeText(
                   raw.isEmpty ? '(empty file)' : raw,
-                  style: const TextStyle(fontFamily: 'Menlo', fontSize: 11),
+                  language: raw.isEmpty
+                      ? CodeLanguage.plain
+                      : CodeLanguage.json,
+                  style: const TextStyle(fontSize: 11),
                 ),
               ),
             ),
@@ -20282,14 +20285,22 @@ class _APIExplorerViewState extends State<APIExplorerView> {
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: Colors.white10),
                     ),
-                    child: SelectableText(
-                      _response ?? '// Click Send to make a request',
-                      style: TextStyle(
-                        fontFamily: 'Menlo',
-                        fontSize: 12,
-                        color: _response != null
-                            ? Colors.white70
-                            : Colors.white24,
+                    child: SingleChildScrollView(
+                      child: CodeText(
+                        _response ?? '// Click Send to make a request',
+                        key: const Key('api-response'),
+                        language:
+                            _response != null &&
+                                _response!.trimLeft().startsWith(
+                                  RegExp(r'[{\[]'),
+                                )
+                            ? CodeLanguage.json
+                            : CodeLanguage.plain,
+                        style: TextStyle(
+                          color: _response != null
+                              ? Colors.white
+                              : Colors.white24,
+                        ),
                       ),
                     ),
                   ),

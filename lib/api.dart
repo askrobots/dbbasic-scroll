@@ -126,8 +126,11 @@ String requestFailure(Map<String, dynamic>? res) {
   final body = res['body'];
   final map = body is Map ? body : const {};
   final said = map['error'] ?? map['detail'] ?? map['message'];
+  // What the server said, as a sentence (so more can follow it).
   final saidText = said is String && said.trim().isNotEmpty
-      ? said.trim()
+      ? (RegExp(r'[.!?]$').hasMatch(said.trim())
+            ? said.trim()
+            : '${said.trim()}.')
       : null;
   if (status == null) {
     return "Couldn't reach the server"
@@ -139,17 +142,16 @@ String requestFailure(Map<String, dynamic>? res) {
       if (map['field'] is String) map['field'] as String,
     ];
     return 'Refused by the permission policy (403)'
-        '${saidText != null ? ': $saidText' : ''}'
+        '${saidText != null ? ': $saidText' : '.'}'
         '${fields.isEmpty ? '' : ' Fields: ${fields.join(', ')}.'}'
-        ' Admin roles are never refused; Permissions › Rules lists who may '
-        'do what.';
+        ' (An admin can see who may do what under Permissions › Rules.)';
   }
   if (status == 503) {
     final problem = serverProblemMessage(map);
     if (problem != null) return '$problem (HTTP 503)';
   }
   if (status == 404 && saidText != null) {
-    return 'Not found (404): $saidText. With permissions on, a record this '
+    return 'Not found (404): $saidText With permissions on, a record this '
         "connection may not read also answers 404.";
   }
   final base = httpFailure(status, res['error']);
