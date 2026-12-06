@@ -17,6 +17,7 @@ const _screens = [
   'Chat',
   'Collections',
   'Objects',
+  'Map',
   'Stations',
   'Users',
   'Permissions',

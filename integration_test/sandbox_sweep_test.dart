@@ -31,6 +31,7 @@ const adminScreens = [
   'Chat',
   'Collections',
   'Objects',
+  'Map',
   'Stations',
   'Users',
   'Permissions',

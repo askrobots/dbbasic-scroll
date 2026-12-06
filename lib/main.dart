@@ -17,6 +17,7 @@ import 'realtime.dart';
 import 'daemon_format.dart';
 import 'live_object_view.dart';
 import 'ops_groups.dart';
+import 'package_map_view.dart';
 import 'replication.dart';
 import 'replication_view.dart';
 import 'schema_form.dart';
@@ -988,6 +989,7 @@ class _MainShellState extends State<MainShell> {
     _NavItem('Chat', Icons.forum_outlined),
     _NavItem('Collections', Icons.storage_outlined),
     _NavItem('Objects', Icons.code_outlined),
+    _NavItem('Map', Icons.grid_view_outlined),
     _NavItem('Stations', Icons.dns_outlined),
     _NavItem('Users', Icons.manage_accounts_outlined),
     _NavItem('Permissions', Icons.security_outlined),
@@ -1107,21 +1109,22 @@ class _MainShellState extends State<MainShell> {
       2 => const AIChatView(),
       3 => const CollectionBrowser(),
       4 => ObjectWorkspace(onNavigate: _navigate),
-      5 => StationMonitor(onNavigate: _navigate),
-      6 => const IdentityRegistryView(),
-      7 => const PermissionsView(),
-      8 => const APIExplorerView(),
-      9 => const MockupFrame(what: 'SQL console', child: SQLQueryView()),
-      10 => const QueryView(),
-      11 => const DaemonStatusView(),
-      12 => const ChangesView(),
-      13 => const OpsEventsView(),
-      14 => const FileManagerView(),
-      15 => const SchemaEditorView(),
-      16 => const DiagramScreen(),
-      17 => const PackageManagerView(),
-      18 => const BackupView(),
-      19 => const ReplicationView(),
+      5 => const PackageMapView(),
+      6 => StationMonitor(onNavigate: _navigate),
+      7 => const IdentityRegistryView(),
+      8 => const PermissionsView(),
+      9 => const APIExplorerView(),
+      10 => const MockupFrame(what: 'SQL console', child: SQLQueryView()),
+      11 => const QueryView(),
+      12 => const DaemonStatusView(),
+      13 => const ChangesView(),
+      14 => const OpsEventsView(),
+      15 => const FileManagerView(),
+      16 => const SchemaEditorView(),
+      17 => const DiagramScreen(),
+      18 => const PackageManagerView(),
+      19 => const BackupView(),
+      20 => const ReplicationView(),
       _ => SwitchboardView(onNavigate: _navigate),
     };
   }

@@ -37,6 +37,7 @@ const _adminScreens = [
   'Search',
   'Collections',
   'Objects',
+  'Map',
   'Stations',
   'Permissions',
   'API',
