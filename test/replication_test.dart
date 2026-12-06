@@ -261,4 +261,75 @@ void main() {
       contains('replication state can\'t be read'),
     );
   });
+
+  test('real answers from a healthy pair (0710db3): the primary says '
+      'nothing, the follower only that it is a read-only copy', () {
+    const primary = {
+      'status': 'ok',
+      'replication': {
+        'role': 'primary',
+        'epoch': 1,
+        'primary': null,
+        'follower': false,
+        'collections': ['@device_tokens', 'order_lines', 'orders'],
+        'head_seq': 5,
+        'oldest_seq': 1,
+        'journal_bytes': 15376,
+        'epoch_started_after_seq': 0,
+        'split_primary': null,
+        'no_peers_warning': null,
+        'probe': {
+          'configured': true,
+          'peers': ['http://follower-server:8001'],
+          'interval_seconds': 15,
+          'last_run_at': '2026-12-06T22:51:55Z',
+          'last_result': 'answered',
+          'last_peers': {
+            'http://follower-server:8001': {
+              'detail': null,
+              'epoch': 1,
+              'outcome': 'answered',
+              'role': 'follower',
+            },
+          },
+          'problem': null,
+        },
+        'row_reactions': 'running',
+      },
+    };
+    const follower = {
+      'status': 'ok',
+      'replication': {
+        'role': 'follower',
+        'epoch': 1,
+        'primary': 'http://primary-server:8001',
+        'follower': true,
+        'collections': ['@device_tokens', 'order_lines', 'orders'],
+        'state': 'ok',
+        'seq': 5,
+        'primary_head_seq': 5,
+        'lag_entries': 0,
+        'lag_seconds': 0,
+        'seconds_since_last_ok': 1,
+        'last_ok_at': '2026-12-06T22:52:02Z',
+        'last_applied_at': '2026-12-06T00:42:55Z',
+        'next_attempt_in': null,
+        'failures': 0,
+        'reseeds': 1,
+        'last_error': null,
+        'divergence': null,
+        'schema_mismatch': null,
+        'last_digest_at': '2026-12-06T22:49:02Z',
+        'last_digest': {
+          'compared': ['@device_tokens', 'order_lines', 'orders'],
+          'diverged': null,
+          'skipped': {},
+        },
+      },
+    };
+    expect(replicationNotice(replicationOf(primary)), isNull);
+    final notice = replicationNotice(replicationOf(follower));
+    expect(notice?.level, ReplicationLevel.info);
+    expect(notice?.text, contains('Read-only copy of'));
+  });
 }
