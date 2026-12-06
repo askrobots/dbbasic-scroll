@@ -43,6 +43,9 @@ class _LiveObjectViewState extends State<LiveObjectView>
   Map<String, dynamic>? _state;
   List<Map<String, dynamic>> _logs = [];
   bool _logsTruncated = false;
+
+  /// Log archives the server skipped because it couldn't read them.
+  List<String> _logsUnreadable = const [];
   Object? _versionCount;
   Object? _logCount;
 
@@ -201,6 +204,11 @@ class _LiveObjectViewState extends State<LiveObjectView>
         if (!supported) tail = null;
       }
       if (tail != null) {
+        final skipped = tail['unreadable_files'];
+        _logsUnreadable = [
+          for (final f in skipped is List ? skipped : const [])
+            f is Map ? '${f['file'] ?? f['name'] ?? f}' : '$f',
+        ];
         final newest = tail['newest_entry_id'];
         if (newest != _newestLogId || _logs.isEmpty) {
           final raw = tail['logs'] is List ? tail['logs'] as List : const [];
@@ -771,6 +779,17 @@ class _LiveObjectViewState extends State<LiveObjectView>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_logsUnreadable.isNotEmpty)
+          Container(
+            key: const Key('live-logs-unreadable'),
+            padding: const EdgeInsets.all(8),
+            color: Colors.orange.withValues(alpha: 0.1),
+            child: Text(
+              "Skipped ${_logsUnreadable.length} log file(s) the server "
+              "couldn't read: ${_logsUnreadable.join(', ')}.",
+              style: TextStyle(fontSize: 11, color: Colors.orange[200]),
+            ),
+          ),
         if (_logsTruncated)
           Container(
             padding: const EdgeInsets.all(8),

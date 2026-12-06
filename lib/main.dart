@@ -7116,6 +7116,11 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
   Map<String, dynamic>? _executeResponse;
   Map<String, dynamic>? _stateData;
   List<dynamic>? _logsData;
+
+  /// How the Logs tab read them: newest first (servers with ?tail=), or
+  /// the server's default order on older ones. Plus archives it skipped.
+  bool _logsNewestFirst = false;
+  List<String> _logsUnreadable = const [];
   List<dynamic>? _versionsData;
   List<dynamic>? _changesData;
   bool _tabLoading = false;
@@ -7211,7 +7216,27 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
           _stateData = await api.getAdminObjectState(_selectedObject!);
           break;
         case 'Logs':
-          _logsData = await api.getAdminObjectLogs(_selectedObject!);
+          // Newest 100 where the server can (object server c4aa8d8+),
+          // shown newest first; older servers give their default order.
+          final tail = await api.getAdminObjectLogTail(
+            _selectedObject!,
+            tail: 100,
+          );
+          if (tail != null &&
+              tail['_status'] == 200 &&
+              tail.containsKey('order') &&
+              tail['logs'] is List) {
+            _logsData = (tail['logs'] as List).reversed.toList();
+            _logsNewestFirst = true;
+            _logsUnreadable = [
+              for (final f in (tail['unreadable_files'] as List?) ?? const [])
+                f is Map ? '${f['file'] ?? f['name'] ?? f}' : '$f',
+            ];
+          } else {
+            _logsData = await api.getAdminObjectLogs(_selectedObject!);
+            _logsNewestFirst = false;
+            _logsUnreadable = const [];
+          }
           break;
         case 'Versions':
           _versionsData = await api.getAdminObjectVersions(_selectedObject!);
@@ -8503,6 +8528,37 @@ class _ObjectWorkspaceState extends State<ObjectWorkspace> {
   }
 
   Widget _buildLogsTab() {
+    final note = [
+      if (_logsData != null && _logsData!.isNotEmpty)
+        _logsNewestFirst
+            ? 'Newest ${_logsData!.length}, newest first.'
+            : "First ${_logsData!.length} in the server's order (this "
+                  'server has no newest-first read).',
+      if (_logsUnreadable.isNotEmpty)
+        "Skipped ${_logsUnreadable.length} log file(s) the server couldn't "
+            "read: ${_logsUnreadable.join(', ')}.",
+    ].join(' ');
+    return Column(
+      children: [
+        if (note.isNotEmpty)
+          Container(
+            key: const Key('logs-tab-note'),
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+            child: Text(
+              note,
+              style: TextStyle(
+                fontSize: 11,
+                color: _logsUnreadable.isEmpty ? Colors.white38 : Colors.orange,
+              ),
+            ),
+          ),
+        Expanded(child: _logsList()),
+      ],
+    );
+  }
+
+  Widget _logsList() {
     return Container(
       color: Colors.black26,
       padding: const EdgeInsets.all(12),

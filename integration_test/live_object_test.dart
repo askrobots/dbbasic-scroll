@@ -205,6 +205,14 @@ void main() {
     );
     await pumpUntilFound(tester, find.text('source_update version 2'));
     await shot(tester, 'live_object_after_edit');
+    // The Logs tab: newest first where the server has the tail read.
+    await tester.tap(find.text('Logs').first);
+    await pumpUntilFound(tester, find.byKey(const Key('logs-tab-note')));
+    expect(
+      find.textContaining('Newest'),
+      findsWidgets,
+      reason: 'sandbox c4aa8d8+ has ?tail=',
+    );
     expect(tester.takeException(), isNull);
   });
 }
