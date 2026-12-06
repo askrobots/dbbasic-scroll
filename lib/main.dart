@@ -8745,7 +8745,8 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
                 // Open on a real record collection, not an object namespace.
                 ? _collectionName(
                     collections.firstWhere(
-                      (c) => c['has_records'] == true,
+                      (c) =>
+                          c['has_records'] == true || c['has_schema'] == true,
                       orElse: () => collections.first,
                     ),
                   )
@@ -10061,7 +10062,10 @@ class _CollectionBrowserState extends State<CollectionBrowser> {
 
   /// Servers report object namespaces (directory prefixes like `system`)
   /// alongside record collections; only the latter have record storage.
+  /// A collection with a schema is a record collection even before its first
+  /// record: the server reports has_records false until storage exists.
   bool _hasRecords(Map<String, dynamic> value) {
+    if (value['has_schema'] == true) return true;
     final raw = value['has_records'];
     if (raw is bool) return raw;
     return true;
