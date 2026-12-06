@@ -45,6 +45,7 @@ const adminScreens = [
   'Diagram',
   'Packages',
   'Backup',
+  'Replication',
 ];
 
 final _statusPattern = RegExp(

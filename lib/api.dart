@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'replication.dart';
+
 enum _AuthMode { none, objectServer, platform }
 
 /// How the current connection authenticates. Decides what a 401/403 means.
@@ -128,6 +130,12 @@ String? serverProblemMessage(Object? body) {
           'Repair it by saving a valid policy with the admin token '
           '(PUT /permissions/policy).';
   }
+  // Replication routes put the code in `error` (object server 952d654).
+  if (body['code'] == 'replication_unavailable' ||
+      body['error'] == 'replication_unavailable') {
+    return 'Server\'s replication state can\'t be read right now; try again '
+        'shortly.';
+  }
   return null;
 }
 
@@ -203,8 +211,15 @@ class ScrollAPI {
       }
       return;
     }
-    if (statusCode != 503 || body == null) return;
-    final message = serverProblemMessage(_decodeResponseBody(body));
+    if (body == null) return;
+    final decoded = statusCode == 503 || statusCode == 409
+        ? _decodeResponseBody(body)
+        : null;
+    final message = statusCode == 503
+        ? serverProblemMessage(decoded)
+        : statusCode == 409
+        ? replicationRefusalMessage(decoded)
+        : null;
     if (message == null) return;
     _problemPaths.add(path);
     _lastProblemAt = DateTime.now();
@@ -963,6 +978,11 @@ No markdown, no backticks, no explanations. Only JSON.''';
   Future<Map<String, dynamic>> setStyleTheme(String theme) {
     return rawRequest('POST', _objUrl('style'), data: {'theme': theme});
   }
+
+  /// GET /admin/replication (admin only; routed only with replication on, so
+  /// 404 means off). The raw {status, body} or {error}.
+  Future<Map<String, dynamic>> getAdminReplication() =>
+      rawRequest('GET', _objUrl('admin/replication'));
 
   Future<Map<String, dynamic>?> getAdminStatus() async {
     final result = await _getRaw(_objUrl('admin/status'));

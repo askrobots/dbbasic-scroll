@@ -49,6 +49,7 @@ const _adminScreens = [
   'Diagram',
   'Packages',
   'Backup',
+  'Replication',
 ];
 
 final _statusPattern = RegExp(
@@ -136,6 +137,13 @@ void main() {
     );
     await pumpUntilFound(tester, find.text('What would you like to do?'));
     await pumpFor(tester, const Duration(seconds: 4));
+    // The status bar's replication line (object server 952d654+), if any.
+    final notice = find.byKey(const Key('replication-notice'));
+    // ignore: avoid_print
+    print(
+      'LIVE replication notice: '
+      '${notice.evaluate().isEmpty ? 'none' : tester.widget<Text>(notice).data}',
+    );
     final report = <String, List<String>>{};
     void record(String screen) {
       final ex = tester.takeException();

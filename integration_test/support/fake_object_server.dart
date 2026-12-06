@@ -24,6 +24,10 @@ class FakeObjectServer {
   /// admin (object server 1ebd11f+), while other admin routes still work.
   bool policyBroken;
 
+  /// What GET /admin/replication answers under `replication`; null = replication
+  /// off (404), as on a real server.
+  Map<String, dynamic>? replication;
+
   /// User-level routes reject the credential (expired session / revoked key).
   bool credentialExpired;
 
@@ -90,6 +94,12 @@ class FakeObjectServer {
         });
       }
       return _json(request, 200, {'status': 'ok', 'records': <dynamic>[]});
+    }
+    // Routed only with replication on (object server 952d654): 404 when off.
+    if (path == 'admin/replication' && !adminGated) {
+      final rep = replication;
+      if (rep == null) return _json(request, 404, {'error': 'Not found'});
+      return _json(request, 200, {'status': 'ok', 'replication': rep});
     }
     if (const {'admin', 'daemon', 'permissions'}.contains(first)) {
       if (adminGated) return _json(request, 401, {'error': 'Unauthorized'});

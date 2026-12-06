@@ -14,6 +14,8 @@ import 'server_apps.dart';
 import 'view_renderer.dart';
 import 'query_view.dart';
 import 'realtime.dart';
+import 'replication.dart';
+import 'replication_view.dart';
 import 'schema_form.dart';
 import 'server_profiles.dart';
 
@@ -997,6 +999,7 @@ class _MainShellState extends State<MainShell> {
     _NavItem('Diagram', Icons.account_tree_outlined),
     _NavItem('Packages', Icons.extension_outlined),
     _NavItem('Backup', Icons.backup_outlined),
+    _NavItem('Replication', Icons.sync_alt),
   ];
 
   @override
@@ -1115,6 +1118,7 @@ class _MainShellState extends State<MainShell> {
       16 => const DiagramScreen(),
       17 => const PackageManagerView(),
       18 => const BackupView(),
+      19 => const ReplicationView(),
       _ => SwitchboardView(onNavigate: _navigate),
     };
   }
@@ -1937,6 +1941,46 @@ class _AdminToggle extends StatelessWidget {
 // Status Bar
 // ---------------------------------------------------------------------------
 
+Color replicationColor(ReplicationLevel level) => switch (level) {
+  ReplicationLevel.info => Colors.lightBlueAccent,
+  ReplicationLevel.warning => Colors.orange,
+  ReplicationLevel.problem => Colors.redAccent,
+};
+
+/// The status bar's replication line: this server is a follower, a fenced old
+/// primary, one of two primaries, or holding reactions after a promotion.
+class _ReplicationBadge extends StatelessWidget {
+  final ReplicationNotice notice;
+  const _ReplicationBadge({required this.notice});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = replicationColor(notice.level);
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Tooltip(
+        message: '${notice.text}\nDetails: Admin → Replication',
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.sync_alt, size: 13, color: color),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                notice.text,
+                key: const Key('replication-notice'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: color),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _StatusBar extends StatelessWidget {
   final bool adminMode;
   const _StatusBar({required this.adminMode});
@@ -1998,6 +2042,8 @@ class _StatusBar extends StatelessWidget {
                   style: TextStyle(fontSize: 11, color: Colors.green),
                 ),
               ),
+              if (d.replicationStatusNotice case final notice?)
+                Flexible(flex: 3, child: _ReplicationBadge(notice: notice)),
               Flexible(
                 flex: 3,
                 child: ValueListenableBuilder<String?>(

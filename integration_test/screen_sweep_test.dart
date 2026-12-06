@@ -5,7 +5,7 @@
 // Run:  tool/ui_test.sh integration_test/screen_sweep_test.dart
 
 import 'package:dbbasic_scroll/main.dart';
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/widgets.dart' show Key, Size, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -31,6 +31,7 @@ const _screens = [
   'Diagram',
   'Packages',
   'Backup',
+  'Replication',
 ];
 
 void main() {
@@ -43,6 +44,8 @@ void main() {
   }) async {
     useLaptopSurface(tester, size: size);
     await tester.pumpWidget(const ScrollApp());
+    // ignore: avoid_print
+    print('SWEEP connecting');
     await pumpUntilFound(tester, find.text('Connect to your object server'));
     await tester.enterText(
       textFieldLabelled('Object Server URL (required)'),
@@ -64,6 +67,9 @@ void main() {
     await pumpFor(tester, const Duration(milliseconds: 500));
 
     for (final label in _screens) {
+      // One line per screen, so a hang shows where it stopped.
+      // ignore: avoid_print
+      print('SWEEP [$label] opening');
       try {
         await tapNavItem(tester, label);
       } catch (_) {
@@ -105,6 +111,76 @@ void main() {
     final failures = await sweep(tester, server, size: const Size(720, 600));
     report('720x600', failures);
     expect(failures, isEmpty);
+  });
+
+  testWidgets('a fenced old primary says so and names the new primary', (
+    tester,
+  ) async {
+    await resetAppState();
+    // The contract's fenced answer (object server 952d654).
+    final server = FakeObjectServer(adminGated: false)
+      ..aiUsageRows = []
+      ..replication = {
+        'role': 'fenced',
+        'epoch': 3,
+        'primary': null,
+        'follower': false,
+        'collections': ['notes', 'tasks'],
+        'head_seq': 5130,
+        'oldest_seq': 1,
+        'journal_bytes': 81920,
+        'fenced_by': {
+          'primary': 'https://new.example',
+          'epoch': 4,
+          'how': 'operator',
+        },
+        'set_aside': {
+          'count': 10,
+          'first_seq': 5121,
+          'last_seq': 5130,
+          'exact': true,
+        },
+      };
+    await server.start();
+    addTearDown(() async {
+      await resetAppState();
+      await server.stop();
+    });
+    final failures = await sweep(tester, server);
+    report('fenced', failures);
+    expect(failures, isEmpty);
+
+    final notice = tester.widget<Text>(
+      find.byKey(const Key('replication-notice')),
+    );
+    expect(notice.data, contains('replaced as primary by https://new.example'));
+
+    await tapNavItem(tester, 'Replication');
+    await pumpFor(tester, const Duration(milliseconds: 1500));
+    expect(find.byKey(const Key('replication-banner')), findsOneWidget);
+    expect(find.text('Replaced as primary'), findsOneWidget);
+    expect(
+      find.textContaining('10 (entries 5121–5130), exact copy'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('replication off: no notice, and the screen says it is off', (
+    tester,
+  ) async {
+    await resetAppState();
+    final server = FakeObjectServer(adminGated: false)..aiUsageRows = [];
+    await server.start();
+    addTearDown(() async {
+      await resetAppState();
+      await server.stop();
+    });
+    await sweep(tester, server);
+    expect(find.byKey(const Key('replication-notice')), findsNothing);
+    await tapNavItem(tester, 'Replication');
+    await pumpFor(tester, const Duration(milliseconds: 1500));
+    expect(find.text('Replication is off on this server'), findsOneWidget);
   });
 
   testWidgets('a broken policy reads as unavailable, not empty', (

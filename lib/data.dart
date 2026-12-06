@@ -1,4 +1,5 @@
 import 'api.dart';
+import 'replication.dart';
 
 /// Cached data from the object server and platform API.
 /// Loads once on connect, refreshes on demand.
@@ -16,6 +17,14 @@ class ScrollData {
   Map<String, dynamic>? adminChangesResponse;
   Map<String, dynamic>? permissionsStatus;
   Map<String, dynamic>? permissionsPolicy;
+
+  /// GET /admin/replication's `replication` object; null when replication is
+  /// off (404), the connection isn't an admin, or the server predates it.
+  Map<String, dynamic>? replication;
+
+  /// What the status bar should say about replication, if anything.
+  ReplicationNotice? get replicationStatusNotice =>
+      replicationNotice(replication);
   Map<String, dynamic>? health;
   Map<String, dynamic>? cluster;
   List<dynamic> objects = [];
@@ -52,6 +61,7 @@ class ScrollData {
     adminChangesResponse = null;
     permissionsStatus = null;
     permissionsPolicy = null;
+    replication = null;
     health = null;
     cluster = null;
     objects = [];
@@ -89,6 +99,8 @@ class ScrollData {
     adminChangesResponse = await api.listAdminChanges();
     permissionsStatus = await api.getPermissionsStatus();
     permissionsPolicy = await api.getPermissionsPolicy();
+    final rep = await api.getAdminReplication();
+    replication = rep['status'] == 200 ? replicationOf(rep['body']) : null;
     if (health != null) {
       uptime = health!['uptime']?.toString() ?? '';
       requests = health!['requests'] as int? ?? 0;
