@@ -148,10 +148,21 @@ class ScrollData {
     loaded = true;
   }
 
+  /// Whether [stationSummary] is a warning (server alerts or not ok).
+  bool get stationSummaryWarns =>
+      adminStatus != null &&
+      (adminAlerts.isNotEmpty || adminHealthStatus != 'ok');
+
   int get activeStations =>
       stations.where((s) => s['is_active'] == true).length;
   String get stationSummary {
     if (adminStatus != null) {
+      // Alerts are what the server wants the operator to see (a broken
+      // policy, a refused identity source): "healthy" would hide them.
+      final alerts = adminAlerts.length;
+      if (alerts > 0) {
+        return 'Admin status: $alerts alert${alerts == 1 ? '' : 's'}';
+      }
       return adminHealthStatus == 'ok'
           ? 'Admin status healthy'
           : 'Admin status $adminHealthStatus';

@@ -85,6 +85,11 @@ class ServerCollectionCatalog {
   /// Whether the last load could list the server's collections (an operator
   /// credential), or had to guess (a user's).
   static bool listed = true;
+
+  /// Why nothing could be read, when the server said (a 503 with a
+  /// documented code: its permission policy or identity store is down).
+  /// Null when the server simply keeps the listing to operators.
+  static String? problem;
   static String? _forUrl;
 
   /// Cached per server; [refresh] forces a reload.
@@ -99,8 +104,18 @@ class ServerCollectionCatalog {
 
   static Future<List<CollectionCount>> _load() async {
     final api = ScrollAPI();
-    final listed = await api.listAdminCollections();
+    final listing = await api.rawRequest(
+      'GET',
+      '${api.objectServerUrl}admin/collections',
+    );
+    final listingBody = listing['body'];
+    final listed = listing['status'] == 200 && listingBody is Map
+        ? (listingBody['collections'] as List? ?? const [])
+        : const [];
     ServerCollectionCatalog.listed = listed.isNotEmpty;
+    String? problem = listing['status'] == 503
+        ? serverProblemMessage(listingBody)
+        : null;
     final names = listed.isEmpty
         // A user key can't list collections; probe the desk apps and the
         // ones this user opened by name before.
@@ -123,10 +138,12 @@ class ServerCollectionCatalog {
           '${api.objectServerUrl}collections/${Uri.encodeComponent(n)}/records?limit=1',
         );
         final body = r['body'];
+        if (r['status'] == 503) problem ??= serverProblemMessage(body);
         if (r['status'] != 200 || body is! Map) return null;
         return CollectionCount(n, (body['total'] as num?)?.toInt() ?? 0);
       }),
     );
+    ServerCollectionCatalog.problem = problem;
     return orderCollectionCounts(counts.whereType<CollectionCount>().toList());
   }
 }
@@ -196,6 +213,34 @@ class ServerCollectionViews extends StatelessWidget {
               e.path.split('/').where((x) => x.isNotEmpty).firstOrNull ?? '',
         };
         final all = counts.where((c) => !asApps.contains(c.name)).toList();
+        if (counts.isEmpty && ServerCollectionCatalog.problem != null) {
+          // The server is the problem, not this credential: say so.
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              key: const Key('collections-server-problem'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: Colors.orange,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    "Can't show collections: "
+                    '${ServerCollectionCatalog.problem}',
+                    style: const TextStyle(
+                      color: Colors.orange,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
         if (counts.isEmpty) {
           return OpenCollectionByName(
             onOpen: (name) => _open(context, name),

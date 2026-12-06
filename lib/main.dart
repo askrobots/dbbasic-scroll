@@ -2060,11 +2060,20 @@ class _StatusBar extends StatelessWidget {
               ],
               const SizedBox(width: 12),
               Flexible(
-                child: Text(
-                  d.stationSummary,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: Colors.green),
+                child: Tooltip(
+                  message: d.adminAlerts.join('\n\n'),
+                  child: Text(
+                    d.stationSummary,
+                    key: const Key('station-summary'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: d.stationSummaryWarns
+                          ? Colors.orange
+                          : Colors.green,
+                    ),
+                  ),
                 ),
               ),
               if (d.replicationStatusNotice case final notice?)
@@ -2745,7 +2754,10 @@ class _OperatorStatusPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = data.adminHealthStatus;
-    final healthy = status == 'ok';
+    // Server alerts (a broken policy, ...) mean "look at me", even when
+    // the process itself reports ok.
+    final alerts = data.adminAlerts.length;
+    final healthy = status == 'ok' && alerts == 0;
     final inventory = data.inventoryEntries.take(6).toList();
     final packages = data.adminPackages.take(4).toList();
     final capabilities = data.capabilityEntries.take(5).toList();
@@ -2775,7 +2787,11 @@ class _OperatorStatusPanel extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               _statusChip(
-                data.hasAdminStatus ? status.toUpperCase() : 'PUBLIC HEALTH',
+                !data.hasAdminStatus
+                    ? 'PUBLIC HEALTH'
+                    : alerts > 0
+                    ? '$alerts ALERT${alerts == 1 ? '' : 'S'}'
+                    : status.toUpperCase(),
                 healthy ? Colors.green : Colors.orange,
               ),
               const Spacer(),
