@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'ai_models.dart';
 import 'ai_usage_view.dart';
 import 'api.dart';
 import 'command_box.dart';
@@ -636,14 +637,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
           } else if (line.startsWith('ASKROBOTS_TOKEN=')) {
             final token = line.substring('ASKROBOTS_TOKEN='.length).trim();
             if (token.isNotEmpty) _tokenController.text = token;
-          }
-          // Dev convenience: auto-import OpenAI key from .env if user hasn't set one yet
-          if (line.startsWith('OPENAI_API_KEY=')) {
-            final existing = await ScrollAPI().getOpenAIKey();
-            if (existing == null || existing.isEmpty) {
-              final key = line.substring('OPENAI_API_KEY='.length).trim();
-              if (key.isNotEmpty) await ScrollAPI().setOpenAIKey(key);
-            }
           }
         }
       }
@@ -3561,17 +3554,6 @@ class _FormViewState extends State<FormView> {
   }
 
   Future<void> _aiFill() async {
-    final key = await ScrollAPI().getOpenAIKey();
-    if (key == null || key.isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Add your OpenAI API key in Settings first'),
-        ),
-      );
-      return;
-    }
-
     final controller = TextEditingController();
     final text = await showDialog<String>(
       context: context,
@@ -3635,7 +3617,8 @@ class _FormViewState extends State<FormView> {
     if (result == null) {
       setState(() {
         _saving = false;
-        _saveResult = 'AI extraction failed';
+        _saveResult =
+            'AI extraction failed: ${ScrollAPI().lastError ?? 'no reply'}';
       });
       return;
     }
@@ -14560,18 +14543,13 @@ class _AIChatViewState extends State<AIChatView> {
   );
   final _chatScroll = ScrollController();
   final List<_ChatTurn> _turns = [];
-  String _model = 'anthropic:claude-haiku-4-5';
+
+  /// '' = the server's default model / effort (nothing is sent).
+  String _model = aiServerDefault;
+  String _effort = '';
   bool _sending = false;
   int _replayedTurns = 0;
   bool _prefsRecordExists = false;
-
-  static const _models = [
-    'anthropic:claude-haiku-4-5',
-    'anthropic:claude-sonnet-5',
-    'anthropic:claude-opus-4-8',
-    'openai:gpt-4o-mini',
-    'openai:gpt-4o',
-  ];
 
   @override
   void initState() {
@@ -14601,6 +14579,13 @@ class _AIChatViewState extends State<AIChatView> {
   /// records shared with the web /shell page, so both surfaces stay in
   /// sync and a conversation continues across them.
   Future<void> _loadShellState() async {
+    final local = await AiPrefs.load();
+    if (mounted) {
+      setState(() {
+        _model = local.model;
+        _effort = local.effort;
+      });
+    }
     final api = ScrollAPI();
     final userId = api.sessionUserId;
     if (userId == null) return;
@@ -14617,7 +14602,8 @@ class _AIChatViewState extends State<AIChatView> {
     final prefsStatus = prefsResult['status'];
     if (prefsStatus is int && prefsStatus >= 200 && prefsStatus < 300) {
       _prefsRecordExists = true;
-      final model = prefs?['model']?.toString();
+      // The web shell's field is ai_model; older Scrolls wrote `model`.
+      final model = (prefs?['ai_model'] ?? prefs?['model'])?.toString();
       final tools = prefs?['tools'];
       setState(() {
         if (model != null && model.isNotEmpty) _model = model;
@@ -14668,10 +14654,17 @@ class _AIChatViewState extends State<AIChatView> {
   }
 
   Future<void> _persistPreferences() async {
+    // Kept on this Mac for AI Fill and generate object too.
+    await AiPrefs.save(model: _model, effort: _effort);
     final api = ScrollAPI();
     final userId = api.sessionUserId;
     if (userId == null) return;
-    final changes = {'model': _model, 'tools': _tools};
+    // shell_preferences has no effort field yet: effort stays on this Mac.
+    // An empty model means "server default": leave the record's alone.
+    final changes = <String, dynamic>{
+      if (_model.isNotEmpty) 'ai_model': _model,
+      'tools': _tools.join(','),
+    };
     final result = _prefsRecordExists
         ? await api.putUserCollectionRecord(
             'shell_preferences',
@@ -14714,6 +14707,7 @@ class _AIChatViewState extends State<AIChatView> {
     final result = await ScrollAPI().aiChat(
       message: message,
       model: _model,
+      effort: aiEffortApplies(_model) ? _effort : null,
       tools: _tools,
       history: history,
     );
@@ -14739,7 +14733,7 @@ class _AIChatViewState extends State<AIChatView> {
         final detail = body is Map && body['error'] != null
             ? body['error'].toString()
             : (result['error']?.toString() ?? jsonEncode(body));
-        turn.error = 'HTTP ${status ?? '?'} — $detail';
+        turn.error = 'HTTP ${status ?? '?'} — $detail${aiKeyHint(detail)}';
       }
     });
     _scrollToEnd();
@@ -14757,6 +14751,123 @@ class _AIChatViewState extends State<AIChatView> {
     });
   }
 
+  static const _otherModel = '\u0000other';
+
+  Widget _modelPicker(BuildContext context) {
+    final ids = [for (final c in aiModelChoices) c.id];
+    return Tooltip(
+      message:
+          'The server calls this model with your key for its service '
+          '(Settings › Server AI Keys)',
+      child: DropdownButton<String>(
+        key: const Key('ai-model'),
+        value: _model,
+        style: const TextStyle(fontSize: 12, color: Colors.white70),
+        dropdownColor: Theme.of(context).colorScheme.surfaceContainer,
+        items: [
+          for (final c in aiModelChoices)
+            DropdownMenuItem(value: c.id, child: Text(c.label)),
+          if (!ids.contains(_model))
+            DropdownMenuItem(value: _model, child: Text(_model)),
+          const DropdownMenuItem(
+            value: _otherModel,
+            child: Text('Other model…'),
+          ),
+        ],
+        onChanged: (value) async {
+          if (value == null) return;
+          if (value == _otherModel) {
+            final typed = await _askModelId(context);
+            if (typed == null || !mounted) return;
+            value = typed;
+          }
+          setState(() => _model = value!);
+          _persistPreferences();
+        },
+      ),
+    );
+  }
+
+  Future<String?> _askModelId(BuildContext context) {
+    final controller = TextEditingController(
+      text: _model.isEmpty ? 'anthropic:' : _model,
+    );
+    String? problem;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          void submit() {
+            final id = controller.text.trim();
+            final p = id.isEmpty ? 'Type a model id' : aiModelProblem(id);
+            if (p != null) {
+              setLocal(() => problem = p);
+              return;
+            }
+            Navigator.pop(ctx, id);
+          }
+
+          return AlertDialog(
+            title: const Text('Model'),
+            content: SizedBox(
+              width: 420,
+              child: TextField(
+                key: const Key('ai-model-other'),
+                controller: controller,
+                autofocus: true,
+                style: const TextStyle(fontFamily: 'Menlo', fontSize: 13),
+                decoration: InputDecoration(
+                  labelText: 'service:model',
+                  helperText:
+                      'anthropic or openai, e.g. '
+                      'anthropic:claude-sonnet-5-5',
+                  errorText: problem,
+                  border: const OutlineInputBorder(),
+                ),
+                onSubmitted: (_) => submit(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(onPressed: submit, child: const Text('Use')),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _effortPicker(BuildContext context) {
+    final applies = aiEffortApplies(_model);
+    return Tooltip(
+      message: applies
+          ? 'How hard the model thinks before answering. Higher costs more '
+                'and takes longer. Server default: low for chat, high when '
+                'the tools can write object source.'
+          : 'The server sends effort to Anthropic models only',
+      child: DropdownButton<String>(
+        key: const Key('ai-effort'),
+        value: _effort,
+        style: const TextStyle(fontSize: 12, color: Colors.white70),
+        dropdownColor: Theme.of(context).colorScheme.surfaceContainer,
+        items: [
+          for (final e in aiEffortLevels)
+            DropdownMenuItem(value: e, child: Text(aiEffortLabel(e))),
+        ],
+        onChanged: applies
+            ? (value) {
+                if (value == null) return;
+                setState(() => _effort = value);
+                _persistPreferences();
+              }
+            : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final needsUser = ScrollAPI().sessionUserId == null;
@@ -14765,30 +14876,19 @@ class _AIChatViewState extends State<AIChatView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // Wraps: in a narrow window the pickers drop below the title.
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text('AI Chat', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(width: 8),
               _chatChip('POST /api/ai/chat', Colors.blue),
-              const SizedBox(width: 8),
               _chatChip('CALLER-SCOPED TOOLS', Colors.green),
-              const Spacer(),
-              DropdownButton<String>(
-                value: _model,
-                style: const TextStyle(fontSize: 12, color: Colors.white70),
-                dropdownColor: Theme.of(context).colorScheme.surfaceContainer,
-                items: {..._models, _model}
-                    .map(
-                      (model) =>
-                          DropdownMenuItem(value: model, child: Text(model)),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() => _model = value);
-                  _persistPreferences();
-                },
-              ),
+              const SizedBox(width: 8),
+              _modelPicker(context),
+              const SizedBox(width: 4),
+              _effortPicker(context),
             ],
           ),
           const SizedBox(height: 8),
@@ -14856,6 +14956,7 @@ class _AIChatViewState extends State<AIChatView> {
             children: [
               Expanded(
                 child: TextField(
+                  key: const Key('ai-chat-message'),
                   controller: _messageController,
                   onSubmitted: (_) => _send(),
                   decoration: InputDecoration(
@@ -17708,9 +17809,6 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
-  final _openaiController = TextEditingController();
-  bool _openaiSaved = false;
-  bool _showKey = false;
   final _serviceKeyController = TextEditingController();
   String _service = 'anthropic';
   List<String> _serverKeyServices = [];
@@ -17731,12 +17829,9 @@ class _SettingsViewState extends State<SettingsView> {
     _loadThemes();
   }
 
-  Future<void> _load() async {
-    final key = await ScrollAPI().getOpenAIKey();
-    if (mounted && key != null) {
-      setState(() => _openaiController.text = key);
-    }
-  }
+  /// AI calls go through the server now; drop the key an older Scroll
+  /// kept on this Mac.
+  Future<void> _load() => ScrollAPI().forgetLocalOpenAIKey();
 
   Future<void> _loadThemes() async {
     final info = await ScrollAPI().getStyleInfo();
@@ -17853,15 +17948,6 @@ class _SettingsViewState extends State<SettingsView> {
     if (ok) _loadServerKeys();
   }
 
-  Future<void> _saveOpenAI() async {
-    await ScrollAPI().setOpenAIKey(_openaiController.text.trim());
-    if (mounted) {
-      setState(() => _openaiSaved = true);
-      await Future.delayed(const Duration(seconds: 2));
-      if (mounted) setState(() => _openaiSaved = false);
-    }
-  }
-
   Future<void> _disconnect() async {
     ScrollRealtime().shutdown();
     await ScrollAPI().disconnect();
@@ -17935,66 +18021,6 @@ class _SettingsViewState extends State<SettingsView> {
 
               const SizedBox(height: 32),
 
-              // OpenAI key
-              Text(
-                'AI INTEGRATION',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white38,
-                  letterSpacing: 1,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Your OpenAI API key is used for AI features (AI Fill, natural language queries). '
-                'Stored only on this device. Never sent to askrobots.com.',
-                style: TextStyle(fontSize: 12, color: Colors.white54),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _openaiController,
-                obscureText: !_showKey,
-                decoration: InputDecoration(
-                  labelText: 'OpenAI API Key',
-                  hintText: 'sk-...',
-                  prefixIcon: const Icon(
-                    Icons.auto_awesome,
-                    size: 16,
-                    color: Colors.amber,
-                  ),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _showKey ? Icons.visibility_off : Icons.visibility,
-                      size: 16,
-                    ),
-                    onPressed: () => setState(() => _showKey = !_showKey),
-                  ),
-                  border: const OutlineInputBorder(),
-                  helperText: 'Get one at platform.openai.com/api-keys',
-                  helperStyle: TextStyle(fontSize: 11, color: Colors.white24),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  FilledButton.icon(
-                    onPressed: _saveOpenAI,
-                    icon: const Icon(Icons.save, size: 16),
-                    label: const Text('Save API Key'),
-                  ),
-                  if (_openaiSaved) ...[
-                    const SizedBox(width: 12),
-                    Text(
-                      'Saved!',
-                      style: TextStyle(color: Colors.green, fontSize: 13),
-                    ),
-                  ],
-                ],
-              ),
-
-              const SizedBox(height: 32),
-
               // Server-side AI provider keys (write-only)
               Text(
                 'SERVER AI KEYS',
@@ -18007,9 +18033,11 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Keys stored on the object server power its AI Chat '
-                '(POST /api/ai/chat). Write-only: the server never returns '
-                'key material, only which services have one.',
+                'Keys stored on the object server power every AI feature in '
+                'Scroll (AI Chat, AI Fill, generate object), all through '
+                'POST /api/ai/chat. Store a key for each service whose models '
+                'you pick. Write-only: the server never returns key '
+                'material, only which services have one.',
                 style: TextStyle(fontSize: 12, color: Colors.white54),
               ),
               const SizedBox(height: 12),
@@ -18464,11 +18492,6 @@ class _AICreateViewState extends State<AICreateView> {
   Future<void> _generate() async {
     if (_descController.text.trim().isEmpty) {
       setState(() => _saveResult = 'Describe what you want to build');
-      return;
-    }
-    final key = await ScrollAPI().getOpenAIKey();
-    if (key == null || key.isEmpty) {
-      setState(() => _saveResult = 'Add your OpenAI API key in Settings first');
       return;
     }
     setState(() {

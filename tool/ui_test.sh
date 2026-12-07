@@ -30,7 +30,8 @@ fi
 # "map": the package map (sandbox started with SOURCE_WRITES=1).
 # "rules": Permissions rules, with a require rule (sandbox 39fe774+).
 # "api": the API screen sends a request and colours the answer.
-if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${1:-}" == "versions" || "${1:-}" == "live" || "${1:-}" == "map" || "${1:-}" == "rules" || "${1:-}" == "api" ]]; then
+# "ai": AI Chat's model and effort pickers (no provider key: nothing billed).
+if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${1:-}" == "versions" || "${1:-}" == "live" || "${1:-}" == "map" || "${1:-}" == "rules" || "${1:-}" == "api" || "${1:-}" == "ai" ]]; then
   file=integration_test/sandbox_test.dart
   [[ $1 == sweep ]] && file=integration_test/sandbox_sweep_test.dart
   [[ $1 == genui ]] && file=integration_test/generative_ui_test.dart
@@ -39,6 +40,7 @@ if [[ "${1:-}" == "sandbox" || "${1:-}" == "sweep" || "${1:-}" == "genui" || "${
   [[ $1 == map ]] && file=integration_test/package_map_test.dart
   [[ $1 == rules ]] && file=integration_test/policy_rules_test.dart
   [[ $1 == api ]] && file=integration_test/api_response_test.dart
+  [[ $1 == ai ]] && file=integration_test/ai_chat_test.dart
   shift
   SB=build/desk-sandbox
   [[ -s $SB/admin_token ]] || { echo "start it first: tool/desk_sandbox.sh start" >&2; exit 2; }

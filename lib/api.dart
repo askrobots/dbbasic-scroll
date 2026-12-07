@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ai_models.dart';
 import 'replication.dart';
 
 enum _AuthMode { none, objectServer, platform }
@@ -435,60 +437,63 @@ class ScrollAPI {
     return false;
   }
 
-  // --- OpenAI key (user-provided, optional) ---
-
-  Future<String?> getOpenAIKey() async {
+  /// Forget an OpenAI key an older Scroll kept on this Mac. AI calls now
+  /// go through the server (POST /api/ai/chat) with the key stored there.
+  Future<void> forgetLocalOpenAIKey() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('openai_api_key');
+    await prefs.remove('openai_api_key');
   }
 
-  Future<void> setOpenAIKey(String? key) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (key == null || key.isEmpty) {
-      await prefs.remove('openai_api_key');
-    } else {
-      await prefs.setString('openai_api_key', key);
+  /// One AI turn with no tools that must answer with a JSON object, using
+  /// the model and effort chosen in Scroll (AiPrefs). Returns the object,
+  /// or null with [lastError] saying why.
+  Future<Map<String, dynamic>?> aiJson({
+    required String system,
+    required String message,
+    int? maxTokens,
+    String? effortFloor,
+  }) async {
+    final prefs = await AiPrefs.load();
+    var effort = prefs.effort;
+    // A job that needs more than the server's conversation default (low)
+    // asks for at least effortFloor unless the user chose a level.
+    if (effort.isEmpty && effortFloor != null) effort = effortFloor;
+    final result = await aiChat(
+      message: message,
+      system: system,
+      model: prefs.model,
+      effort: aiEffortApplies(prefs.model) ? effort : null,
+      tools: const [],
+      maxRounds: 1,
+      maxTokens: maxTokens,
+    );
+    final status = result['status'];
+    final body = result['body'];
+    if (status is! int || status < 200 || status >= 300 || body is! Map) {
+      lastError = aiFailure(result);
+      return null;
     }
+    final reply = (body['reply'] ?? '').toString();
+    final parsed = jsonObjectInReply(reply);
+    if (parsed == null) {
+      lastError = reply.isEmpty
+          ? 'The model sent no reply'
+          : 'The model\'s reply had no JSON object: '
+                '${reply.length > 200 ? '${reply.substring(0, 200)}…' : reply}';
+    }
+    return parsed;
   }
 
-  /// Call OpenAI directly (user's key) to extract structured data from text.
-  /// Returns parsed JSON map or null on failure.
+  /// Extract structured data from text. Returns the JSON object or null.
   Future<Map<String, dynamic>?> aiExtract({
     required String prompt,
     required String userText,
-  }) async {
-    final key = await getOpenAIKey();
-    if (key == null || key.isEmpty) return null;
-    try {
-      final response = await _client.post(
-        Uri.parse('https://api.openai.com/v1/chat/completions'),
-        headers: {
-          'Authorization': 'Bearer $key',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'model': 'gpt-4o-mini',
-          'messages': [
-            {
-              'role': 'system',
-              'content':
-                  'You extract structured data. Output ONLY valid JSON, no markdown, no explanations.',
-            },
-            {'role': 'user', 'content': '$prompt\n\nInput text:\n$userText'},
-          ],
-          'response_format': {'type': 'json_object'},
-        }),
-      );
-      if (response.statusCode == 200) {
-        final body = jsonDecode(response.body);
-        final content = body['choices']?[0]?['message']?['content'];
-        if (content is String) {
-          return jsonDecode(content) as Map<String, dynamic>;
-        }
-      }
-    } catch (_) {}
-    return null;
-  }
+  }) => aiJson(
+    system:
+        'You extract structured data. Output ONLY a JSON object: no '
+        'markdown, no code fence, no explanation.',
+    message: '$prompt\n\nInput text:\n$userText',
+  );
 
   /// Generate Python object code from a natural language description.
   /// Returns {name: suggested_object_name, code: python_source} or null.
@@ -496,9 +501,6 @@ class ScrollAPI {
     required String description,
     required String objectType, // 'view', 'data', 'object', 'trigger'
   }) async {
-    final key = await getOpenAIKey();
-    if (key == null || key.isEmpty) return null;
-
     final typeGuide = switch (objectType) {
       'view' =>
         'This is a VIEW object — GET(request) should return {"content_type": "text/html; charset=utf-8", "body": "<full html document>"} for interactive UI, or a plain dict for JSON API. HTML can include forms that POST to the same object.',
@@ -523,47 +525,28 @@ OBJECT CONVENTIONS:
 
 $typeGuide
 
-OUTPUT: JSON object with two keys:
+OUTPUT: a JSON object with two keys:
 - "name": short snake_case object name (e.g. "expense_tracker", "deals_kanban"). No u_{id}_ prefix - server adds it.
 - "code": complete Python source as a string, starting with GET or POST.
 
-No markdown, no backticks, no explanations. Only JSON.''';
+No markdown, no code fence, no explanation. Only the JSON object.''';
 
-    try {
-      final response = await _client.post(
-        Uri.parse('https://api.openai.com/v1/chat/completions'),
-        headers: {
-          'Authorization': 'Bearer $key',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'model': 'gpt-4o',
-          'messages': [
-            {'role': 'system', 'content': systemPrompt},
-            {'role': 'user', 'content': description},
-          ],
-          'response_format': {'type': 'json_object'},
-          'temperature': 0.7,
-        }),
-      );
-      if (response.statusCode == 200) {
-        final body = jsonDecode(response.body);
-        final content = body['choices']?[0]?['message']?['content'];
-        if (content is String) {
-          final parsed = jsonDecode(content) as Map<String, dynamic>;
-          final name = parsed['name']?.toString() ?? '';
-          final code = parsed['code']?.toString() ?? '';
-          if (name.isNotEmpty && code.isNotEmpty) {
-            return {'name': name, 'code': code};
-          }
-        }
-      } else {
-        lastError = 'OpenAI HTTP ${response.statusCode}: ${response.body}';
-      }
-    } catch (e) {
-      lastError = 'AI error: $e';
+    // A whole object is long: ask for the server's non-streamed cap, and
+    // more thought than chat's default.
+    final parsed = await aiJson(
+      system: systemPrompt,
+      message: description,
+      maxTokens: 8192,
+      effortFloor: 'high',
+    );
+    if (parsed == null) return null;
+    final name = parsed['name']?.toString() ?? '';
+    final code = parsed['code']?.toString() ?? '';
+    if (name.isEmpty || code.isEmpty) {
+      lastError = 'The reply was missing "name" or "code"';
+      return null;
     }
-    return null;
+    return {'name': name, 'code': code};
   }
 
   /// Password login — POST /identity/session with no Authorization header.
@@ -688,8 +671,11 @@ No markdown, no backticks, no explanations. Only JSON.''';
   Future<Map<String, dynamic>> aiChat({
     required String message,
     String? model,
+    String? effort,
+    String? system,
     List<String>? tools,
     int? maxRounds,
+    int? maxTokens,
     List<Map<String, String>>? history,
   }) {
     return rawRequest(
@@ -698,6 +684,9 @@ No markdown, no backticks, no explanations. Only JSON.''';
       data: {
         'message': message,
         if (model != null && model.isNotEmpty) 'model': model,
+        if (effort != null && effort.isNotEmpty) 'effort': effort,
+        if (system != null && system.isNotEmpty) 'system': system,
+        if (maxTokens != null) 'max_tokens': maxTokens,
         if (tools != null) 'tools': tools,
         if (maxRounds != null) 'max_rounds': maxRounds,
         if (history != null && history.isNotEmpty) 'history': history,
